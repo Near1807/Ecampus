@@ -93,4 +93,23 @@ public class ConversationRepositoryTest {
         assertNotNull(errorMessage);
         assertTrue(errorMessage.contains("fk_conversations_user"));
     }
+
+    @Test
+    void findsAConversationByUserIdAndAdminId() {
+        User user = UserTestFactory.createUser(
+                "Ada", "Lovelace", "ada@example.com");
+        User admin = UserTestFactory.createUser(
+                "Grace", "Hopper", "grace@example.com");
+
+        UUID userId = userRepository.saveAndFlush(user).getId();
+        UUID adminId = userRepository.saveAndFlush(admin).getId();
+
+        Conversation saved = conversationRepository.saveAndFlush(new Conversation(userId, adminId));
+        entityManager.clear();
+
+        var found = conversationRepository.findByUserIdAndAdminId(userId, adminId);
+
+        assertTrue(found.isPresent());
+        assertEquals(saved.getId(), found.get().getId());
+    }
 }

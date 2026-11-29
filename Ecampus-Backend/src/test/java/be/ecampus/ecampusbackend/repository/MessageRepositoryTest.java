@@ -116,4 +116,29 @@ public class MessageRepositoryTest {
         assertNotNull(errorMessage);
         assertTrue(errorMessage.contains("chk_messages_dates"));
     }
+
+    @Test
+    void findsMessagesByConversationIdOrderedByCreatedAtAsc() {
+        User user = UserTestFactory.createUser(
+                "Ada", "Lovelace", "ada@example.com");
+        User admin = UserTestFactory.createUser(
+                "Grace", "Hopper", "grace@example.com");
+
+        UUID userId = userRepository.saveAndFlush(user).getId();
+        UUID adminId = userRepository.saveAndFlush(admin).getId();
+
+        UUID conversationId = conversationRepository
+                .saveAndFlush(new Conversation(userId, adminId))
+                .getId();
+
+        messageRepository.saveAndFlush(new Message(conversationId, adminId, "Premier message"));
+        messageRepository.saveAndFlush(new Message(conversationId, userId, "Deuxième message"));
+        entityManager.clear();
+
+        var messages = messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
+
+        assertEquals(2, messages.size());
+        assertEquals("Premier message", messages.get(0).getContent());
+        assertEquals("Deuxième message", messages.get(1).getContent());
+    }
 }
