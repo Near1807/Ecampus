@@ -1,5 +1,7 @@
 package be.ecampus.ecampusbackend.repository;
 
+import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
+
 import be.ecampus.ecampusbackend.model.Conversation;
 import be.ecampus.ecampusbackend.model.User;
 import jakarta.persistence.EntityManager;
@@ -7,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.UUID;
 
@@ -59,17 +60,9 @@ public class ConversationRepositoryTest {
         UUID userId = userRepository.saveAndFlush(user).getId();
         Conversation conversation = new Conversation(userId, userId);
 
-        String errorMessage = "";
-
-        try {
-            conversationRepository.saveAndFlush(conversation);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        assertNotNull(errorMessage);
-        assertTrue(errorMessage.contains(
-                "chk_conversations_distinct_participants"));
+        // Act + Assert
+        assertViolates("chk_conversations_distinct_participants",
+                () -> conversationRepository.saveAndFlush(conversation));
     }
 
     @Test
@@ -82,15 +75,8 @@ public class ConversationRepositoryTest {
         Conversation conversation =
                 new Conversation(UUID.randomUUID(), adminId);
 
-        String errorMessage = "";
-
-        try {
-            conversationRepository.saveAndFlush(conversation);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        assertNotNull(errorMessage);
-        assertTrue(errorMessage.contains("fk_conversations_user"));
+        // Act + Assert
+        assertViolates("fk_conversations_user",
+                () -> conversationRepository.saveAndFlush(conversation));
     }
 }

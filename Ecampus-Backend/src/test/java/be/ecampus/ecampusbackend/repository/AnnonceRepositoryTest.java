@@ -1,5 +1,7 @@
 package be.ecampus.ecampusbackend.repository;
 
+import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
+
 import be.ecampus.ecampusbackend.model.Annonce;
 import be.ecampus.ecampusbackend.model.Categorie;
 import be.ecampus.ecampusbackend.model.User;
@@ -11,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -35,14 +36,8 @@ public class AnnonceRepositoryTest {
     private UserRepository userRepository;
 
     private User createUser(String firstname, String lastname, String mail) {
-        User user = new User(
-                firstname,
-                lastname,
-                mail,
-                "hash"
-        );
-
-        return userRepository.saveAndFlush(user);
+        return userRepository.saveAndFlush(
+                UserTestFactory.createUser(firstname, lastname, mail));
     }
 
     @Test
@@ -91,17 +86,9 @@ public class AnnonceRepositoryTest {
                 "Content"
         );
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            annonceRepository.saveAndFlush(annonce);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains("fk_annonces_auteur"));
+        // Act + Assert
+        assertViolates("fk_annonces_auteur",
+                () -> annonceRepository.saveAndFlush(annonce));
     }
 
     @Test
@@ -123,17 +110,9 @@ public class AnnonceRepositoryTest {
 
         annonce.setTemplateId(999);
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            annonceRepository.saveAndFlush(annonce);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains("fk_annonces_template"));
+        // Act + Assert
+        assertViolates("fk_annonces_template",
+                () -> annonceRepository.saveAndFlush(annonce));
     }
 
     @Test
@@ -157,19 +136,9 @@ public class AnnonceRepositoryTest {
         annonce.setModeratedAt(Instant.now());
         annonce.setValidationStatus(ValidationStatus.VALIDE);
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            annonceRepository.saveAndFlush(annonce);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains(
-                "chk_annonces_no_self_moderation"
-        ));
+        // Act + Assert
+        assertViolates("chk_annonces_no_self_moderation",
+                () -> annonceRepository.saveAndFlush(annonce));
     }
 
     @Test
@@ -191,19 +160,9 @@ public class AnnonceRepositoryTest {
 
         annonce.setValidationStatus(ValidationStatus.VALIDE);
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            annonceRepository.saveAndFlush(annonce);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains(
-                "chk_annonces_moderation_coherence"
-        ));
+        // Act + Assert
+        assertViolates("chk_annonces_moderation_coherence",
+                () -> annonceRepository.saveAndFlush(annonce));
     }
 
     @Test
@@ -233,19 +192,9 @@ public class AnnonceRepositoryTest {
         annonce.setValidationStatus(ValidationStatus.VALIDE);
         annonce.setModeratedAt(Instant.now().minusSeconds(3600));
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            annonceRepository.saveAndFlush(annonce);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains(
-                "chk_annonces_moderated_after_creation"
-        ));
+        // Act + Assert
+        assertViolates("chk_annonces_moderated_after_creation",
+                () -> annonceRepository.saveAndFlush(annonce));
     }
 
     @Test
@@ -274,23 +223,13 @@ public class AnnonceRepositoryTest {
         annonce.setModerateurId(moderatorId);
         annonce.setValidationStatus(ValidationStatus.VALIDE);
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            annonceRepository.saveAndFlush(annonce);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains(
-                "chk_annonces_moderated_at_coherence"
-        ));
+        // Act + Assert
+        assertViolates("chk_annonces_moderated_at_coherence",
+                () -> annonceRepository.saveAndFlush(annonce));
     }
 
     @Test
-    void validExpirationDate() {
+    void rejectsAnExpirationDateBeforeCreation() {
 
         // Arrange
         User savedAuthor = createUser(
@@ -308,16 +247,8 @@ public class AnnonceRepositoryTest {
 
         annonce.setExpiresAt(Instant.now().minusSeconds(3600));
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            annonceRepository.saveAndFlush(annonce);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains("chk_annonces_dates"));
+        // Act + Assert
+        assertViolates("chk_annonces_dates",
+                () -> annonceRepository.saveAndFlush(annonce));
     }
 }

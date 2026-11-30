@@ -1,12 +1,12 @@
 package be.ecampus.ecampusbackend.repository;
 
+import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
 import be.ecampus.ecampusbackend.model.Template;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.dao.DataIntegrityViolationException;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,16 +54,9 @@ class TemplateRepositoryTest {
         // Arrange
         Template duplicate = new Template("STANDARD", "doublon");
 
-        // Act
-        String errorMessage = "";
-        try {
-            templateRepository.saveAndFlush(duplicate);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains("uq_templates_code"));
+        // Act + Assert
+        assertViolates("uq_templates_code",
+                () -> templateRepository.saveAndFlush(duplicate));
     }
 
     @Test
@@ -71,16 +64,9 @@ class TemplateRepositoryTest {
         // Arrange
         Template template0 = templateRepository.findById(0).get();
 
-        // Act
-        String errorMessage = "";
-        try {
-            template0.deactivate();
-            templateRepository.saveAndFlush(template0);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains("chk_templates_standard_actif"));
+        // Act + Assert
+        template0.deactivate();
+        assertViolates("chk_templates_standard_actif",
+                () -> templateRepository.saveAndFlush(template0));
     }
 }

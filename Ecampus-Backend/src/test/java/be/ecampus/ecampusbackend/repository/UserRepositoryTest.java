@@ -1,5 +1,7 @@
 package be.ecampus.ecampusbackend.repository;
 
+import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
+
 import be.ecampus.ecampusbackend.model.User;
 import be.ecampus.ecampusbackend.model.UserRole;
 import jakarta.persistence.EntityManager;
@@ -8,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -85,23 +86,9 @@ class UserRepositoryTest {
                 "hash"
         );
 
-        // Act
-        boolean exceptionWasThrown = false;
-        String errorMessage = "";
-
-        try {
-            userRepository.saveAndFlush(duplicate);
-        } catch (DataIntegrityViolationException exception) {
-            exceptionWasThrown = true;
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(exceptionWasThrown,
-                "The database should refuse the duplicate mail");
-
-        assertTrue(errorMessage.contains("uq_users_mail_lower"),
-                "The refusal should come from uq_users_mail_lower");
+        // Act + Assert
+        assertViolates("uq_users_mail_lower",
+                () -> userRepository.saveAndFlush(duplicate));
     }
 
     @Test
@@ -116,6 +103,7 @@ class UserRepositoryTest {
         );
 
         userRepository.saveAndFlush(user);
+        entityManager.clear();
 
         // Act
         Optional<User> result =

@@ -1,5 +1,7 @@
 package be.ecampus.ecampusbackend.repository;
 
+import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
+
 import be.ecampus.ecampusbackend.model.Conversation;
 import be.ecampus.ecampusbackend.model.Message;
 import be.ecampus.ecampusbackend.model.User;
@@ -8,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -73,16 +74,9 @@ public class MessageRepositoryTest {
         Message message = new Message(
                 UUID.randomUUID(), userId, "Hello");
 
-        String errorMessage = "";
-
-        try {
-            messageRepository.saveAndFlush(message);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        assertNotNull(errorMessage);
-        assertTrue(errorMessage.contains("fk_messages_conversations"));
+        // Act + Assert
+        assertViolates("fk_messages_conversations",
+                () -> messageRepository.saveAndFlush(message));
     }
 
     @Test
@@ -105,15 +99,8 @@ public class MessageRepositoryTest {
 
         message.setReadAt(Instant.now().minusSeconds(3600));
 
-        String errorMessage = "";
-
-        try {
-            messageRepository.saveAndFlush(message);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        assertNotNull(errorMessage);
-        assertTrue(errorMessage.contains("chk_messages_dates"));
+        // Act + Assert
+        assertViolates("chk_messages_dates",
+                () -> messageRepository.saveAndFlush(message));
     }
 }

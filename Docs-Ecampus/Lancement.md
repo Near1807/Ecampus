@@ -120,6 +120,18 @@ npm run dev
 
 L'application est disponible sur http://localhost:5173. Vite transmet les appels `/api/...` à `http://localhost:8080` (voir `vite.config.ts`).
 
+### Lancer les tests du backend
+
+```bash
+npx supabase start              # obligatoire : les tests *RepositoryTest utilisent la vraie base
+cd Ecampus-Backend
+./mvnw test                     # tous les tests
+./mvnw test -Dtest='*ServiceTest'   # seulement les tests unitaires (sans base)
+```
+
+- Les tests `service/*ServiceTest` utilisent Mockito : ils ne touchent pas la base et tournent toujours.
+- Les tests `repository/*RepositoryTest` et `EcampusBackendApplicationTests` se connectent à la base Supabase locale (`localhost:54322`) pour vérifier le mapping JPA et les contraintes SQL. Chaque test est annulé (rollback) à la fin, la base reste propre. Si Supabase n'est pas démarré, ils échouent avec `Connection to localhost:54322 refused` : ce n'est pas un bug du code.
+
 ## 6. Règles pour faire communiquer les services
 
 - **Préfixe `/api`** : les contrôleurs Spring doivent être exposés sous `/api` (par exemple `@RequestMapping("/api/annonces")`). Les proxys ne transmettent au backend que ce préfixe.
