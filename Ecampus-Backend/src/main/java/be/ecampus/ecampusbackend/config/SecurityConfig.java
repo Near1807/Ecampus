@@ -34,7 +34,15 @@ public class SecurityConfig {
             "/api/health",
             "/error",
             "/api/boost",
-            "/api/messagerie/**"
+            "/api/messagerie/**",
+
+            // Documentation OpenAPI (springdoc) et Swagger UI.
+            // En production, les désactiver avec les variables d'environnement
+            // SPRINGDOC_APIDOCS_ENABLED=false et SPRINGDOC_SWAGGERUI_ENABLED=false.
+            "/v3/api-docs/**",
+            "/v3/api-docs.yaml",
+            "/swagger-ui/**",
+            "/swagger-ui.html"
     };
 
     @Bean
