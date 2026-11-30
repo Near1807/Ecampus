@@ -41,11 +41,12 @@ spring:
             enable: false
 
 
-  # Premier superadmin, créé au démarrage s'il n'en existe aucun (voir SuperAdminBootstrap).
-  ecampus:
-    bootstrap:
-      superadmin:
-        mail: ${ECAMPUS_SUPERADMIN_MAIL:}
-        password: ${ECAMPUS_SUPERADMIN_PASSWORD:}
-        firstname: ${ECAMPUS_SUPERADMIN_FIRSTNAME:Super}
-        lastname: ${ECAMPUS_SUPERADMIN_LASTNAME:Admin}
+# Premier superadmin, créé au démarrage s'il n'en existe aucun (voir SuperAdminBootstrap).
+# Bloc de premier niveau (pas sous "spring:"), sinon la propriété n'est jamais lue.
+ecampus:
+  bootstrap:
+    superadmin:
+      mail: ${ECAMPUS_SUPERADMIN_MAIL:}
+      password: ${ECAMPUS_SUPERADMIN_PASSWORD:}
+      firstname: ${ECAMPUS_SUPERADMIN_FIRSTNAME:Super}
+      lastname: ${ECAMPUS_SUPERADMIN_LASTNAME:Admin}
