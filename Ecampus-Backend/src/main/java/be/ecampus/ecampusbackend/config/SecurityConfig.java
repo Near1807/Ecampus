@@ -33,7 +33,8 @@ public class SecurityConfig {
     private static final String[] PUBLIC_ROUTES = {
             "/api/health",
             "/error",
-            "/api/boost"
+            "/api/boost",
+            "/api/messagerie/**"
     };
 
     @Bean
