@@ -1,26 +1,38 @@
 package be.ecampus.ecampusbackend.service;
 
-import be.ecampus.ecampusbackend.exception.ApiException;
-import be.ecampus.ecampusbackend.model.Annonce;
-import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.UserRole;
-import be.ecampus.ecampusbackend.model.ValidationStatus;
-import be.ecampus.ecampusbackend.repository.AnnonceRepository;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.core.Authentication;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import be.ecampus.ecampusbackend.exception.ApiException;
+import be.ecampus.ecampusbackend.model.Annonce;
+import be.ecampus.ecampusbackend.model.Categorie;
+import be.ecampus.ecampusbackend.model.User;
+import be.ecampus.ecampusbackend.model.UserRole;
+import be.ecampus.ecampusbackend.model.ValidationStatus;
+import be.ecampus.ecampusbackend.repository.AnnonceRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AnnonceServiceTest {
@@ -37,302 +49,322 @@ class AnnonceServiceTest {
     @InjectMocks
     private AnnonceService annonceService;
 
-    private Annonce createTestAnnonce() {
-        return new Annonce(
-                UUID.randomUUID(),
-                null,
-                "Test announcement",
-                "This is a test announcement"
-        );
-    }
+    // ------------------------------------------------------------------ helpers
 
-    private User createAdmin() {
-        User admin = new User(
-                "Admin",
-                "Test",
-                "admin@test.com",
-                "hash"
-        );
-        admin.setRole(UserRole.ADMIN);
-        return admin;
-    }
-
-    private User createUser() {
-        User user = new User(
-                "User",
-                "Test",
-                "user@test.com",
-                "hash"
-        );
-        user.setRole(UserRole.USER);
+    /** A user with a real id, as if loaded from the database. */
+    private static User user(UserRole role) {
+        User user = new User("First", "Last", role.name().toLowerCase() + "@test.com", "hash");
+        user.setRole(role);
+        ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
         return user;
     }
 
+    private static Annonce annonceBy(User author) {
+        return new Annonce(author.getId(), Categorie.EVENEMENT, "Title", "Content");
+    }
+
+    private static void assertApiError(HttpStatus expected, Executable call) {
+        ApiException exception = assertThrows(ApiException.class, call);
+        assertEquals(expected, exception.getStatus());
+    }
+
+    private void loggedInAs(User user) {
+        when(userService.currentUser(authentication)).thenReturn(user);
+    }
+
+    // ------------------------------------------------------------------ reading
+
     @Test
     void getsAllAnnonces() {
-        List<Annonce> annonces = List.of(
-                createTestAnnonce(),
-                createTestAnnonce()
-        );
-
+        User author = user(UserRole.USER);
+        List<Annonce> annonces = List.of(annonceBy(author), annonceBy(author));
         when(annonceRepository.findAll()).thenReturn(annonces);
 
-        List<Annonce> result = annonceService.getAllAnnonces();
-
-        assertEquals(2, result.size());
-        assertEquals(annonces, result);
-
-        verify(annonceRepository).findAll();
+        assertEquals(annonces, annonceService.getAllAnnonces());
     }
 
     @Test
-    void getsAllValideAnnonces() {
-        List<Annonce> annonces = List.of(
-                createTestAnnonce(),
-                createTestAnnonce()
-        );
+    void getsOnlyValidatedAnnonces() {
+        List<Annonce> annonces = List.of(annonceBy(user(UserRole.USER)));
+        when(annonceRepository.findByValidationStatus(ValidationStatus.VALIDE)).thenReturn(annonces);
 
-        when(annonceRepository.findByValidationStatus(
-                ValidationStatus.VALIDE))
-                .thenReturn(annonces);
-
-        List<Annonce> result = annonceService.getAllValideAnnonces();
-
-        assertEquals(2, result.size());
-        assertEquals(annonces, result);
-
-        verify(annonceRepository)
-                .findByValidationStatus(ValidationStatus.VALIDE);
+        assertEquals(annonces, annonceService.getAllValideAnnonces());
     }
 
     @Test
     void getsAnnonceById() {
         UUID id = UUID.randomUUID();
-        Annonce annonce = createTestAnnonce();
+        Annonce annonce = annonceBy(user(UserRole.USER));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
 
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.of(annonce));
-
-        Annonce result = annonceService.getAnnonceById(id);
-
-        assertNotNull(result);
-        assertEquals(annonce, result);
-
-        verify(annonceRepository).findById(id);
+        assertEquals(annonce, annonceService.getAnnonceById(id));
     }
 
     @Test
-    void throwsExceptionWhenAnnonceDoesNotExist() {
+    void returns404WhenAnnonceDoesNotExist() {
         UUID id = UUID.randomUUID();
+        when(annonceRepository.findById(id)).thenReturn(Optional.empty());
 
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.empty());
+        assertApiError(HttpStatus.NOT_FOUND, () -> annonceService.getAnnonceById(id));
+    }
 
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
-                () -> annonceService.getAnnonceById(id)
-        );
+    // ------------------------------------------------------------------ creation
 
-        assertTrue(exception.getMessage().contains("Annonce not found"));
+    @Test
+    void createsAnnonceForTheLoggedInUser() {
+        User author = user(UserRole.USER);
+        loggedInAs(author);
+        Annonce request = annonceBy(user(UserRole.USER)); // another author id in the JSON
+        when(annonceRepository.save(any(Annonce.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        verify(annonceRepository).findById(id);
+        Annonce result = annonceService.createAnnonce(request, authentication);
+
+        assertEquals(author.getId(), result.getAuteurId());
+        assertEquals("Title", result.getTitre());
+        assertEquals(0, result.getTemplateId());
     }
 
     @Test
-    void createsAnnonce() {
-        Annonce annonce = createTestAnnonce();
+    void ignoresModerationFieldsSentOnCreation() {
+        User author = user(UserRole.USER);
+        loggedInAs(author);
+        Annonce request = annonceBy(author);
+        request.setValidationStatus(ValidationStatus.VALIDE);
+        request.setModerateurId(UUID.randomUUID());
+        request.setModeratedAt(Instant.now());
+        when(annonceRepository.save(any(Annonce.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        when(annonceRepository.save(annonce))
-                .thenReturn(annonce);
+        Annonce result = annonceService.createAnnonce(request, authentication);
 
-        Annonce result = annonceService.createAnnonce(annonce);
-
-        assertNotNull(result);
-        assertEquals(annonce, result);
-        assertEquals(ValidationStatus.EN_ATTENTE,
-                result.getValidationStatus());
-
-        verify(annonceRepository).save(annonce);
+        assertEquals(ValidationStatus.EN_ATTENTE, result.getValidationStatus());
+        assertNull(result.getModerateurId());
+        assertNull(result.getModeratedAt());
     }
 
+    // ------------------------------------------------------------------ update
+
     @Test
-    void updatesAnnonce() {
+    void authorUpdatesContentAndAnnonceGoesBackToPending() {
+        User author = user(UserRole.USER);
+        User admin = user(UserRole.ADMIN);
         UUID id = UUID.randomUUID();
+        Annonce existing = annonceBy(author);
+        existing.setValidationStatus(ValidationStatus.VALIDE);
+        existing.setModerateurId(admin.getId());
+        existing.setModeratedAt(Instant.now());
 
-        Annonce existingAnnonce = createTestAnnonce();
-        Annonce updatedAnnonce = createTestAnnonce();
-
-        UUID moderatorId = UUID.randomUUID();
-        Instant moderatedAt = Instant.now();
+        Annonce request = annonceBy(author);
+        request.setTitre("New title");
+        request.setTemplateId(2);
         Instant expiresAt = Instant.now().plusSeconds(86400);
+        request.setExpiresAt(expiresAt);
 
-        updatedAnnonce.setModerateurId(moderatorId);
-        updatedAnnonce.setModeratedAt(moderatedAt);
-        updatedAnnonce.setTemplateId(2);
-        updatedAnnonce.setValidationStatus(ValidationStatus.EN_ATTENTE);
-        updatedAnnonce.setExpiresAt(expiresAt);
+        loggedInAs(author);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(annonceRepository.save(existing)).thenReturn(existing);
 
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.of(existingAnnonce));
+        Annonce result = annonceService.updateAnnonce(id, request, authentication);
 
-        when(annonceRepository.save(existingAnnonce))
-                .thenReturn(existingAnnonce);
-
-        Annonce result = annonceService.updateAnnonce(id, updatedAnnonce);
-
-        assertNotNull(result);
-        assertEquals(moderatorId, result.getModerateurId());
-        assertEquals(moderatedAt, result.getModeratedAt());
+        assertEquals("New title", result.getTitre());
         assertEquals(2, result.getTemplateId());
-        assertEquals(ValidationStatus.EN_ATTENTE,
-                result.getValidationStatus());
         assertEquals(expiresAt, result.getExpiresAt());
-
-        verify(annonceRepository).findById(id);
-        verify(annonceRepository).save(existingAnnonce);
+        // Content changed: moderation starts over, consistent with the database CHECKs.
+        assertEquals(ValidationStatus.EN_ATTENTE, result.getValidationStatus());
+        assertNull(result.getModerateurId());
+        assertNull(result.getModeratedAt());
     }
 
     @Test
-    void validatesPendingAnnonce() {
+    void updateCannotSetAModerator() {
+        User author = user(UserRole.USER);
         UUID id = UUID.randomUUID();
-        Annonce annonce = createTestAnnonce();
-        User admin = createAdmin();
+        Annonce existing = annonceBy(author);
+        Annonce request = annonceBy(author);
+        request.setModerateurId(UUID.randomUUID());
+        request.setModeratedAt(Instant.now());
 
-        when(userService.currentUser(authentication)).thenReturn(admin);
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.of(annonce));
+        loggedInAs(author);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(existing));
+        when(annonceRepository.save(existing)).thenReturn(existing);
+
+        Annonce result = annonceService.updateAnnonce(id, request, authentication);
+
+        assertNull(result.getModerateurId());
+        assertNull(result.getModeratedAt());
+    }
+
+    @Test
+    void someoneElseCannotUpdateTheAnnonce() {
+        UUID id = UUID.randomUUID();
+        Annonce existing = annonceBy(user(UserRole.USER));
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(existing));
+
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> annonceService.updateAnnonce(id, annonceBy(user(UserRole.USER)), authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
+    // ------------------------------------------------------------------ moderation
+
+    @Test
+    void adminValidatesPendingAnnonce() {
+        UUID id = UUID.randomUUID();
+        User admin = user(UserRole.ADMIN);
+        Annonce annonce = annonceBy(user(UserRole.USER));
+        loggedInAs(admin);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
         when(annonceRepository.save(annonce)).thenReturn(annonce);
 
         Annonce result = annonceService.validerAnnonce(id, authentication);
 
-        assertEquals(ValidationStatus.VALIDE,
-                result.getValidationStatus());
+        assertEquals(ValidationStatus.VALIDE, result.getValidationStatus());
+        assertNotNull(admin.getId());
         assertEquals(admin.getId(), result.getModerateurId());
         assertNotNull(result.getModeratedAt());
-
-        verify(annonceRepository).save(annonce);
     }
 
     @Test
-    void declinesPendingAnnonce() {
+    void superadminDeclinesPendingAnnonce() {
         UUID id = UUID.randomUUID();
-        Annonce annonce = createTestAnnonce();
-        User admin = createAdmin();
-
-        when(userService.currentUser(authentication)).thenReturn(admin);
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.of(annonce));
+        User superadmin = user(UserRole.SUPERADMIN);
+        Annonce annonce = annonceBy(user(UserRole.USER));
+        loggedInAs(superadmin);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
         when(annonceRepository.save(annonce)).thenReturn(annonce);
 
         Annonce result = annonceService.declinerAnnonce(id, authentication);
 
-        assertEquals(ValidationStatus.DECLINE,
-                result.getValidationStatus());
-        assertEquals(admin.getId(), result.getModerateurId());
+        assertEquals(ValidationStatus.DECLINE, result.getValidationStatus());
+        assertEquals(superadmin.getId(), result.getModerateurId());
         assertNotNull(result.getModeratedAt());
+    }
 
-        verify(annonceRepository).save(annonce);
+    @Test
+    void adminCannotValidateOwnAnnonce() {
+        UUID id = UUID.randomUUID();
+        User admin = user(UserRole.ADMIN);
+        loggedInAs(admin);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonceBy(admin)));
+
+        assertApiError(HttpStatus.FORBIDDEN, () -> annonceService.validerAnnonce(id, authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
+    @Test
+    void adminCannotDeclineOwnAnnonce() {
+        UUID id = UUID.randomUUID();
+        User admin = user(UserRole.ADMIN);
+        loggedInAs(admin);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonceBy(admin)));
+
+        assertApiError(HttpStatus.FORBIDDEN, () -> annonceService.declinerAnnonce(id, authentication));
+        verify(annonceRepository, never()).save(any());
     }
 
     @Test
     void cannotValidateAlreadyModeratedAnnonce() {
         UUID id = UUID.randomUUID();
-        Annonce annonce = createTestAnnonce();
-        User admin = createAdmin();
-
+        Annonce annonce = annonceBy(user(UserRole.USER));
         annonce.setValidationStatus(ValidationStatus.DECLINE);
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
 
-        when(userService.currentUser(authentication)).thenReturn(admin);
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.of(annonce));
-
-        assertThrows(
-                ApiException.class,
-                () -> annonceService.validerAnnonce(id, authentication)
-        );
-
+        assertApiError(HttpStatus.BAD_REQUEST, () -> annonceService.validerAnnonce(id, authentication));
         verify(annonceRepository, never()).save(any());
     }
 
     @Test
     void cannotDeclineAlreadyModeratedAnnonce() {
         UUID id = UUID.randomUUID();
-        Annonce annonce = createTestAnnonce();
-        User admin = createAdmin();
-
+        Annonce annonce = annonceBy(user(UserRole.USER));
         annonce.setValidationStatus(ValidationStatus.VALIDE);
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
 
-        when(userService.currentUser(authentication)).thenReturn(admin);
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.of(annonce));
-
-        assertThrows(
-                ApiException.class,
-                () -> annonceService.declinerAnnonce(id, authentication)
-        );
-
+        assertApiError(HttpStatus.BAD_REQUEST, () -> annonceService.declinerAnnonce(id, authentication));
         verify(annonceRepository, never()).save(any());
     }
 
     @Test
     void regularUserCannotValidateAnnonce() {
-        UUID id = UUID.randomUUID();
-        User user = createUser();
+        loggedInAs(user(UserRole.USER));
 
-        when(userService.currentUser(authentication)).thenReturn(user);
-
-        assertThrows(
-                ApiException.class,
-                () -> annonceService.validerAnnonce(id, authentication)
-        );
-
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> annonceService.validerAnnonce(UUID.randomUUID(), authentication));
         verify(annonceRepository, never()).findById(any());
         verify(annonceRepository, never()).save(any());
     }
 
     @Test
     void regularUserCannotDeclineAnnonce() {
-        UUID id = UUID.randomUUID();
-        User user = createUser();
+        loggedInAs(user(UserRole.USER));
 
-        when(userService.currentUser(authentication)).thenReturn(user);
-
-        assertThrows(
-                ApiException.class,
-                () -> annonceService.declinerAnnonce(id, authentication)
-        );
-
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> annonceService.declinerAnnonce(UUID.randomUUID(), authentication));
         verify(annonceRepository, never()).findById(any());
         verify(annonceRepository, never()).save(any());
     }
 
+    // ------------------------------------------------------------------ deletion
+
     @Test
-    void deletesAnnonce() {
+    void authorDeletesOwnAnnonce() {
         UUID id = UUID.randomUUID();
-        Annonce annonce = createTestAnnonce();
+        User author = user(UserRole.USER);
+        Annonce annonce = annonceBy(author);
+        loggedInAs(author);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
 
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.of(annonce));
+        annonceService.deleteAnnonce(id, authentication);
 
-        annonceService.deleteAnnonce(id);
-
-        verify(annonceRepository).findById(id);
         verify(annonceRepository).delete(annonce);
     }
 
     @Test
-    void doesNotDeleteAnnonceWhenItDoesNotExist() {
+    void adminDeletesSomeoneElsesAnnonce() {
         UUID id = UUID.randomUUID();
+        Annonce annonce = annonceBy(user(UserRole.USER));
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
 
-        when(annonceRepository.findById(id))
-                .thenReturn(Optional.empty());
+        annonceService.deleteAnnonce(id, authentication);
 
-        assertThrows(
-                RuntimeException.class,
-                () -> annonceService.deleteAnnonce(id)
-        );
+        verify(annonceRepository).delete(annonce);
+    }
 
-        verify(annonceRepository).findById(id);
+    @Test
+    void regularUserCannotDeleteSomeoneElsesAnnonce() {
+        UUID id = UUID.randomUUID();
+        loggedInAs(user(UserRole.USER));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonceBy(user(UserRole.USER))));
+
+        assertApiError(HttpStatus.FORBIDDEN, () -> annonceService.deleteAnnonce(id, authentication));
         verify(annonceRepository, never()).delete(any());
+    }
+
+    @Test
+    void returns404WhenDeletingAMissingAnnonce() {
+        UUID id = UUID.randomUUID();
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertApiError(HttpStatus.NOT_FOUND, () -> annonceService.deleteAnnonce(id, authentication));
+        verify(annonceRepository, never()).delete(any());
+    }
+
+    @Test
+    void savedAnnonceIsANewEntityNotTheClientObject() {
+        User author = user(UserRole.USER);
+        loggedInAs(author);
+        Annonce request = annonceBy(author);
+        ArgumentCaptor<Annonce> saved = ArgumentCaptor.forClass(Annonce.class);
+        when(annonceRepository.save(saved.capture())).thenAnswer(inv -> inv.getArgument(0));
+
+        annonceService.createAnnonce(request, authentication);
+
+        // A client-supplied id would otherwise turn the INSERT into an UPDATE of an existing row.
+        assertNotSame(request, saved.getValue());
+        assertNull(saved.getValue().getId());
     }
 }
