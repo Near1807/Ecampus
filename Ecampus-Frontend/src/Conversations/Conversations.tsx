@@ -1,112 +1,26 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "../components/Button.tsx";
-import { DropdownMenu } from "../components/DropdownMenu.tsx";
 import { ConversationItem } from "../components/ConversationItem.tsx";
-import { FilterTabs } from "../components/FilterTabs.tsx";
 import { IconButton } from "../components/IconButton.tsx";
 import { Input } from "../components/Input.tsx";
 import { MessageBubble } from "../components/MessageBubble.tsx";
-import { StatusBadge, type Status } from "../components/StatusBadge.tsx";
 import { Body, Label, Subtitle, Title } from "../components/Typography.tsx";
-
-type Filter = "all" | "pending" | "done";
-
-/** One message of a discussion. */
-interface ChatMessage {
-    id: number;
-    own: boolean;
-    author: string;
-    time: string;
-    content: string;
-}
-
-/** A discussion between the administrator and the author of an announcement. */
-interface Discussion {
-    id: number;
-    subject: string;
-    author: string;
-    status: Status;
-    lastTime: string;
-    messages: ChatMessage[];
-}
-
-const FILTERS = [
-    { value: "all", label: "Toutes" },
-    { value: "pending", label: "En attente" },
-    { value: "done", label: "Terminées" },
-] satisfies { value: Filter; label: string }[];
-
-/** Placeholder data, to be replaced by the API once the contract is defined. */
-const INITIAL_DISCUSSIONS: Discussion[] = [
-    {
-        id: 1,
-        subject: "Afterwork du cercle",
-        author: "Lucas Vandermeersch",
-        status: "pending",
-        lastTime: "14:23",
-        messages: [
-            { id: 1, own: false, author: "Lucas Vandermeersch", time: "10:04", content: "Bonjour, nous souhaitons publier l'annonce pour l'afterwork de rentrée du cercle prévu jeudi prochain." },
-            { id: 2, own: true, author: "Marc Dubois (Modérateur)", time: "10:15", content: "Bonjour Lucas. Merci de préciser l'horaire de fin ainsi que le local exact afin de respecter le protocole de sécurité du campus." },
-            { id: 3, own: false, author: "Lucas Vandermeersch", time: "14:18", content: "C'est bien noté. L'événement aura lieu à la Cafétéria principale jusqu'à 23h30 au plus tard." },
-            { id: 4, own: true, author: "Marc Dubois (Modérateur)", time: "14:23", content: "Parfait, les informations sont conformes. Je valide la publication sur le tableau d'affichage principal." },
-        ],
-    },
-    {
-        id: 2,
-        subject: "Clé USB noire trouvée",
-        author: "Sophie Martin",
-        status: "pending",
-        lastTime: "Hier",
-        messages: [
-            { id: 5, own: false, author: "Sophie Martin", time: "Hier", content: "Elle a été déposée à l'accueil du bâtiment B." },
-        ],
-    },
-    {
-        id: 3,
-        subject: "Recrutement journal étudiant",
-        author: "Bureau des étudiants",
-        status: "validated",
-        lastTime: "14 oct.",
-        messages: [
-            { id: 6, own: true, author: "Marc Dubois (Modérateur)", time: "14 oct.", content: "Annonce validée et placardée sur le tableau." },
-        ],
-    },
-    {
-        id: 4,
-        subject: "Hackathon 48H ECAM",
-        author: "Cercle Informatique",
-        status: "validated",
-        lastTime: "12 oct.",
-        messages: [
-            { id: 7, own: true, author: "Marc Dubois (Modérateur)", time: "12 oct.", content: "Dossier de sécurité complet et conforme." },
-        ],
-    },
-];
+import { DEV_USER_ID } from "../config/devUser.ts";
+import { useDiscussions, type ChatMessage, type Discussion } from "../hooks/useDiscussions.ts";
 
 /**
  * Discussions page, administrator view: the list of discussions on one side, the open thread
- * with its moderation actions and its input on the other.
- * Starting point: data is local and nothing is sent to the back-end yet.
+ * and its input on the other.
+ * The conversations and their messages are read from the back-end (/api/messagerie), for the
+ * temporary DEV_USER_ID until the login exists. Sending a message is still local only.
  *
  * @returns The discussions page.
  */
 export function Conversations() {
-    const [discussions, setDiscussions] = useState(INITIAL_DISCUSSIONS);
-    const [selectedId, setSelectedId] = useState<number | null>(INITIAL_DISCUSSIONS[0].id);
-    const [filter, setFilter] = useState<Filter>("all");
+    const { discussions, setDiscussions, loading, error } = useDiscussions(DEV_USER_ID);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
     const [draft, setDraft] = useState("");
 
     const selected = discussions.find((discussion) => discussion.id === selectedId);
-
-    const visibleDiscussions = discussions.filter((discussion) => {
-        if (filter === "pending") {
-            return discussion.status === "pending";
-        }
-        if (filter === "done") {
-            return discussion.status !== "pending";
-        }
-        return true;
-    });
 
     function updateSelected(change: (discussion: Discussion) => Discussion) {
         setDiscussions(discussions.map((discussion) => (discussion.id === selectedId ? change(discussion) : discussion)));
@@ -119,7 +33,7 @@ export function Conversations() {
         }
         const time = new Date().toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" });
         const newMessage: ChatMessage = {
-            id: Date.now(),
+            id: String(Date.now()),
             own: true,
             author: "Vous",
             time,
@@ -133,18 +47,6 @@ export function Conversations() {
         setDraft("");
     }
 
-    function handleAccept() {
-        updateSelected((discussion) => ({ ...discussion, status: "validated" }));
-    }
-
-    function handleDecline() {
-        updateSelected((discussion) => ({ ...discussion, status: "declined" }));
-    }
-
-    function handleRequestChanges() {
-        setDraft("Pourriez-vous modifier votre annonce : ");
-    }
-
     return (
         <div className="flex h-full overflow-hidden">
             <aside
@@ -155,17 +57,18 @@ export function Conversations() {
             >
                 <div className="flex flex-col gap-5 p-6 pb-4">
                     <Title>Discussions</Title>
-                    <FilterTabs label="Filtrer les discussions" options={FILTERS} value={filter} onChange={setFilter} />
                 </div>
                 <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-2">
-                    {visibleDiscussions.map((discussion) => (
+                    {loading && <Body color="muted">Chargement…</Body>}
+                    {error && <Body color="muted">Impossible de charger les discussions ({error})</Body>}
+                    {!loading && !error && discussions.length === 0 && <Body color="muted">Aucune discussion.</Body>}
+                    {discussions.map((discussion) => (
                         <ConversationItem
                             key={discussion.id}
                             subject={discussion.subject}
                             author={discussion.author}
                             preview={discussion.messages.at(-1)?.content ?? ""}
                             time={discussion.lastTime}
-                            status={discussion.status}
                             selected={discussion.id === selectedId}
                             onClick={() => setSelectedId(discussion.id)}
                         />
@@ -188,19 +91,6 @@ export function Conversations() {
                                 <Subtitle>{selected.subject}</Subtitle>
                                 <Label color="muted">{selected.author}</Label>
                             </div>
-                            <StatusBadge status={selected.status} />
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <Button icon="check" disabled={selected.status === "validated"} onClick={handleAccept}>
-                                Accepter l'annonce
-                            </Button>
-                            <DropdownMenu
-                                label="Autres actions"
-                                items={[
-                                    { label: "Demander des modifications", onSelect: handleRequestChanges },
-                                    { label: "Refuser l'annonce", onSelect: handleDecline, danger: true },
-                                ]}
-                            />
                         </div>
                     </div>
 

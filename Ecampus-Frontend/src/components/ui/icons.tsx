@@ -29,6 +29,11 @@ export const SearchIcon = (p: IconProps) => (
     <path d="m20 20-3.5-3.5" />
   </Icon>
 )
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p} strokeWidth={p.strokeWidth ?? 2}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Icon>
+)
 export const PlusIcon = (p: IconProps) => (
   <Icon {...p} strokeWidth={p.strokeWidth ?? 2.2}>
     <path d="M12 5v14M5 12h14" />

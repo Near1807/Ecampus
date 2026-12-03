@@ -1,3 +1,6 @@
+import { useMemo } from 'react'
+import { matchesSearch } from '../utils/search'
+import { useSearchQuery } from '../hooks/useSearchQuery'
 import { useAnnonces } from '../hooks/useAnnonces'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { BoardPage } from '../pages/BoardPage'
@@ -22,13 +25,18 @@ function Message({ children }: { children: string }) {
 export default function Home() {
   const isMobile = useIsMobile(640)
   const { annonces, loading, error } = useAnnonces()
+  const { query } = useSearchQuery()
+  const visibles = useMemo(() => annonces.filter((a) => matchesSearch(a, query)), [annonces, query])
 
   if (loading) return <Message>Chargement du tableau…</Message>
   if (error) return <Message>{`Impossible de charger les annonces (${error})`}</Message>
+  if (annonces.length === 0) return <Message>Aucune annonce pour le moment</Message>
+  // Sur mobile, on garde la page (et donc l'en-tête avec la recherche) : sinon impossible d'effacer la recherche.
+  if (visibles.length === 0 && !isMobile) return <Message>{`Aucune annonce ne correspond à « ${query} »`}</Message>
 
   return isMobile ? (
-    <MobileBoardPage annonces={annonces} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} />
+    <MobileBoardPage annonces={visibles} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} />
   ) : (
-    <BoardPage annonces={annonces} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} />
+    <BoardPage annonces={visibles} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} />
   )
 }

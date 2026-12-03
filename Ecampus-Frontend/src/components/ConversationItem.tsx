@@ -11,8 +11,8 @@ interface ConversationItemProps
     preview: string;
     /** Time or date of the last message. */
     time: string;
-    /** Moderation status, shown as a dot. */
-    status: Status;
+    /** Moderation status, shown as a dot. Optional: conversations have no status in the back-end yet. */
+    status?: Status;
     /** True for the discussion currently open. Defaults to false. */
     selected?: boolean;
 }
@@ -48,7 +48,7 @@ export function ConversationItem({
                 <span className="truncate font-serif text-[16px] font-medium">{subject}</span>
                 <span className="flex shrink-0 items-center gap-2">
                     <span className="font-mono text-[13px] text-foreground/40">{time}</span>
-                    <StatusBadge status={status} showLabel={false} />
+                    {status && <StatusBadge status={status} showLabel={false} />}
                 </span>
             </span>
             <span className="font-mono text-[13px] text-foreground/70">{author}</span>

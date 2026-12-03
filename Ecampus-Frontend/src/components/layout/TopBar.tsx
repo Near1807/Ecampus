@@ -1,6 +1,7 @@
 import { ANTON, CREAM, MONO } from '../../theme/tokens'
 import { PlusIcon, SearchIcon, UserIcon } from '../ui/icons'
 import { Link, NavLink } from 'react-router-dom'
+import { useSearchQuery } from '../../hooks/useSearchQuery'
 
 const navLink = (active: boolean, accent: string) => ({
   display: 'inline-flex',
@@ -14,6 +15,8 @@ const navLink = (active: boolean, accent: string) => ({
 
 /** Barre du haut du site (desktop) : logo, navigation, recherche, actions. */
 export function TopBar({ accent }: { accent: string }) {
+  const { query, setQuery } = useSearchQuery()
+
   return (
     <div className="wrap" style={{ maxWidth: 'none', padding: '16px 40px', borderBottom: '1px solid rgba(255,244,226,.12)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px 32px' }}>
       <Link to="/" style={{ display: 'flex', flexDirection: 'column', gap: 2, textDecoration: 'none', color: CREAM }}>
@@ -46,13 +49,15 @@ export function TopBar({ accent }: { accent: string }) {
             id="recherche"
             type="search"
             placeholder="Rechercher une annonce…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
             style={{ width: '100%', height: 44, padding: '0 16px 0 40px', background: 'rgba(255,244,226,.07)', border: '1px solid rgba(255,244,226,.22)', borderRadius: 999, color: CREAM, fontFamily: MONO, fontSize: 13 }}
           />
         </div>
-        <button type="button" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 20px', border: 0, borderRadius: 999, background: accent, color: CREAM, fontFamily: MONO, fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        <Link to="/mes-annonces" state={{ nouvelle: true }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 20px', border: 0, borderRadius: 999, background: accent, color: CREAM, fontFamily: MONO, fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', textDecoration: 'none' }}>
           <PlusIcon size={16} />
           Publier une annonce
-        </button>
+        </Link>
         <Link
           to="/login"
           aria-label="Se connecter"
