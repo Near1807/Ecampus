@@ -33,7 +33,8 @@ public class SecurityConfig {
     private static final String[] PUBLIC_ROUTES = {
             "/api/health",
             "/error",
-            "/api/boost"
+            "/api/boost",
+            "/api/messagerie/**"
     };
 
     @Bean
@@ -48,6 +49,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_ROUTES).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/users/register").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/annonces/valide").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
