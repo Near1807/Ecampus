@@ -1,5 +1,7 @@
 package be.ecampus.ecampusbackend.repository;
 
+import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
+
 import be.ecampus.ecampusbackend.model.Connexion;
 import be.ecampus.ecampusbackend.model.ConnexionStatus;
 import be.ecampus.ecampusbackend.model.User;
@@ -8,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.UUID;
 
@@ -66,16 +67,8 @@ public class ConnexionRepositoryTest {
                 ConnexionStatus.REUSSIE
         );
 
-        // Act
-        String errorMessage = "";
-
-        try {
-            connexionRepository.saveAndFlush(connexion);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        // Assert
-        assertTrue(errorMessage.contains("fk_connexions_users"));
+        // Act + Assert
+        assertViolates("fk_connexions_users",
+                () -> connexionRepository.saveAndFlush(connexion));
     }
 }

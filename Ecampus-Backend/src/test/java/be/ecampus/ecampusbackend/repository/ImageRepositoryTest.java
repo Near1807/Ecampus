@@ -1,5 +1,7 @@
 package be.ecampus.ecampusbackend.repository;
 
+import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
+
 import be.ecampus.ecampusbackend.model.Annonce;
 import be.ecampus.ecampusbackend.model.Categorie;
 import be.ecampus.ecampusbackend.model.Image;
@@ -9,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.UUID;
 
@@ -62,16 +63,9 @@ public class ImageRepositoryTest {
         Image image = new Image(
                 UUID.randomUUID(), "annonces/photo1.jpg");
 
-        String errorMessage = "";
-
-        try {
-            imageRepository.saveAndFlush(image);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        assertNotNull(errorMessage);
-        assertTrue(errorMessage.contains("fk_images_annonces"));
+        // Act + Assert
+        assertViolates("fk_images_annonces",
+                () -> imageRepository.saveAndFlush(image));
     }
 
     @Test
@@ -92,15 +86,8 @@ public class ImageRepositoryTest {
         Image duplicate = new Image(
                 annonceId, "annonces/photo1.jpg");
 
-        String errorMessage = "";
-
-        try {
-            imageRepository.saveAndFlush(duplicate);
-        } catch (DataIntegrityViolationException exception) {
-            errorMessage = exception.getMostSpecificCause().getMessage();
-        }
-
-        assertNotNull(errorMessage);
-        assertTrue(errorMessage.contains("uq_images_storage_path"));
+        // Act + Assert
+        assertViolates("uq_images_storage_path",
+                () -> imageRepository.saveAndFlush(duplicate));
     }
 }

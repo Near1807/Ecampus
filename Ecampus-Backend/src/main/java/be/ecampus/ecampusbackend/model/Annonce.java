@@ -119,6 +119,7 @@ public class Annonce {
     public String getDescriptionCourte() {
         return descriptionCourte;
     }
+    public void setDescriptionCourte(String descriptionCourte) {this.descriptionCourte = descriptionCourte;}
 
     public String getDescriptionLongue() {
         return descriptionLongue;
@@ -127,6 +128,7 @@ public class Annonce {
     public NiveauPriorite getNiveauPriorite() {
         return niveauPriorite;
     }
+    public void setNiveauPriorite(NiveauPriorite niveauPriorite) {this.niveauPriorite = niveauPriorite;}
 
     public ValidationStatus getValidationStatus() {
         return validationStatus;
@@ -144,5 +146,17 @@ public class Annonce {
 
     public Instant getEventDate() {
         return eventDate;
+    }
+    public void setEventDate(Instant eventDate) {this.eventDate = eventDate;}
+
+    public void setCategorie(Categorie categorie) {this.categorie = categorie;}
+    public void setTitre(String titre) {this.titre = titre;}
+    public void setDescriptionLongue(String descriptionLongue) {this.descriptionLongue = descriptionLongue;}
+
+    /** Back to pending: no moderator, no moderation date (consistent with the CHECKs). */
+    public void resetModeration() {
+        this.validationStatus = ValidationStatus.EN_ATTENTE;
+        this.moderateurId = null;
+        this.moderatedAt = null;
     }
 }
