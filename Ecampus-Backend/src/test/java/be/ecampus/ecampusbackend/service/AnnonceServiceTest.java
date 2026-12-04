@@ -367,4 +367,69 @@ class AnnonceServiceTest {
         assertNotSame(request, saved.getValue());
         assertNull(saved.getValue().getId());
     }
+
+    @Test
+    void getsAllAnnoncesByAuteurWhenNoStatusIsSpecified() {
+        User author = user(UserRole.USER);
+        List<Annonce> annonces = List.of(
+                annonceBy(author),
+                annonceBy(author)
+        );
+
+        when(annonceRepository.findByAuteurId(author.getId()))
+                .thenReturn(annonces);
+
+        List<Annonce> result = annonceService.getAnnoncesByAuteur(
+                author.getId(), null
+        );
+
+        assertEquals(annonces, result);
+
+        verify(annonceRepository).findByAuteurId(author.getId());
+        verify(annonceRepository, never())
+                .findByAuteurIdAndValidationStatus(any(), any());
+    }
+
+    @Test
+    void getsAnnoncesByAuteurFilteredByPendingStatus() {
+        User author = user(UserRole.USER);
+        List<Annonce> annonces = List.of(annonceBy(author));
+
+        when(annonceRepository.findByAuteurIdAndValidationStatus(
+                author.getId(), ValidationStatus.EN_ATTENTE))
+                .thenReturn(annonces);
+
+        List<Annonce> result = annonceService.getAnnoncesByAuteur(
+                author.getId(), ValidationStatus.EN_ATTENTE
+        );
+
+        assertEquals(annonces, result);
+
+        verify(annonceRepository).findByAuteurIdAndValidationStatus(
+                author.getId(), ValidationStatus.EN_ATTENTE
+        );
+
+        verify(annonceRepository, never())
+                .findByAuteurId(any());
+    }
+
+    @Test
+    void getsAnnoncesByAuteurFilteredByValidatedStatus() {
+        User author = user(UserRole.USER);
+        List<Annonce> annonces = List.of(annonceBy(author));
+
+        when(annonceRepository.findByAuteurIdAndValidationStatus(
+                author.getId(), ValidationStatus.VALIDE))
+                .thenReturn(annonces);
+
+        List<Annonce> result = annonceService.getAnnoncesByAuteur(
+                author.getId(), ValidationStatus.VALIDE
+        );
+
+        assertEquals(annonces, result);
+
+        verify(annonceRepository).findByAuteurIdAndValidationStatus(
+                author.getId(), ValidationStatus.VALIDE
+        );
+    }
 }
