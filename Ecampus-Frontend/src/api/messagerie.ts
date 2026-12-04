@@ -1,4 +1,4 @@
-/** Ce que renvoie le back (model/Conversation.java). */
+/** Ce que renvoie le back (model/ConversationModel.java). */
 export interface ConversationDto {
   id: string;
   userId: string; // l'auteur de l'annonce
@@ -6,7 +6,7 @@ export interface ConversationDto {
   createdAt: string;
 }
 
-/** Ce que renvoie le back (model/Message.java). */
+/** Ce que renvoie le back (model/MessageModel.java). */
 export interface MessageDto {
   id: string;
   conversationId: string;
