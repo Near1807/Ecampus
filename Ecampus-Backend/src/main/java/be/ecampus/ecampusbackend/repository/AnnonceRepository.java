@@ -10,4 +10,11 @@ import java.util.UUID;
 
 public interface AnnonceRepository extends JpaRepository<Annonce, UUID> {
     List<Annonce> findByValidationStatus(ValidationStatus validationStatus);
+
+    List<Annonce> findByAuteurId(UUID auteurId);
+
+    List<Annonce> findByAuteurIdAndValidationStatus(
+            UUID auteurId,
+            ValidationStatus validationStatus
+    );
 }

@@ -3,19 +3,13 @@ package be.ecampus.ecampusbackend.controller;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import be.ecampus.ecampusbackend.model.User;
+import be.ecampus.ecampusbackend.model.ValidationStatus;
+import be.ecampus.ecampusbackend.service.UserService;
 
 
 import be.ecampus.ecampusbackend.model.Annonce;
@@ -26,9 +20,11 @@ import be.ecampus.ecampusbackend.service.AnnonceService;
 public class AnnonceController {
 
     private final AnnonceService annonceService;
+    private final UserService userService;
 
-    public AnnonceController(AnnonceService annonceService) {
+    public AnnonceController(AnnonceService annonceService, UserService userService) {
         this.annonceService = annonceService;
+        this.userService = userService;
     }
 
     @GetMapping
@@ -86,5 +82,15 @@ public class AnnonceController {
             Authentication authentication) {
 
         return annonceService.declinerAnnonce(id, authentication);
+    }
+
+    @GetMapping("/me")
+    public List<Annonce> getMyAnnonces(
+            @RequestParam(required = false) ValidationStatus status,
+            Authentication authentication) {
+
+        User user = userService.currentUser(authentication);
+
+        return annonceService.getAnnoncesByAuteur(user.getId(), status);
     }
 }
