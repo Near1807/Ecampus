@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import { CREAM, MONO } from '../../theme/tokens'
-import { BoardIcon, DocIcon, PlusIcon, ShieldIcon, UserIcon } from '../ui/icons'
+import { BoardIcon, ChatIcon, DocIcon, PlusIcon, ShieldIcon, UserIcon } from '../ui/icons'
+import { useAuth } from '../../auth/AuthContext'
+import { isAdmin } from '../../types/user'
 
 const item = (active: boolean): CSSProperties => ({
   position: 'relative',
@@ -17,8 +19,42 @@ const item = (active: boolean): CSSProperties => ({
   color: active ? CREAM : 'rgba(255,244,226,.65)',
 })
 
+interface NavItemProps {
+  to: string
+  label: string
+  icon: ReactNode
+  accent: string
+  /** Petit texte affiché en pastille sur l'icône (ex. « Admin »). */
+  badge?: string
+}
+
+/** Un onglet de la barre du bas : barre d'accent et texte clair quand c'est la page actuelle. */
+function NavItem({ to, label, icon, accent, badge }: NavItemProps) {
+  return (
+    <NavLink to={to} end={to === '/'} style={({ isActive }) => item(isActive)}>
+      {({ isActive }) => (
+        <>
+          {isActive && (
+            <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: '50%', marginLeft: -14, width: 28, height: 3, background: accent }} />
+          )}
+          <span style={{ position: 'relative', display: 'inline-flex' }}>
+            {icon}
+            {badge && (
+              <span style={{ position: 'absolute', top: -6, left: '60%', fontSize: 8, letterSpacing: '.06em', textTransform: 'uppercase', padding: '1px 4px', borderRadius: 3, background: accent, color: CREAM }}>
+                {badge}
+              </span>
+            )}
+          </span>
+          {label}
+        </>
+      )}
+    </NavLink>
+  )
+}
+
 /** Barre de navigation basse du mobile, avec bouton « Publier » central. */
 export function MobileNav({ accent }: { accent: string }) {
+  const { user } = useAuth()
   return (
     <nav aria-label="Navigation principale" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 76, display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', alignItems: 'center', background: '#1F1813', borderTop: '1px solid rgba(255,244,226,.12)', zIndex: 6 }}>
       <a href="#" aria-current="page" style={item(true)}>
@@ -35,14 +71,12 @@ export function MobileNav({ accent }: { accent: string }) {
           <PlusIcon size={24} strokeWidth={2.4} />
         </button>
       </div>
-      <a href="#" style={item(false)}>
-        <ShieldIcon size={22} />
-        Modération
-      </a>
-      <a href="#" style={item(false)}>
-        <UserIcon size={22} />
-        Compte
-      </a>
+      {isAdmin(user) ? (
+        <NavItem to="/administration" label="Modération" icon={<ShieldIcon size={22} />} accent={accent} />
+      ) : (
+        <NavItem to="/conversations" label="Messages" icon={<ChatIcon size={22} />} accent={accent} />
+      )}
+      <NavItem to="/login" label="Compte" icon={<UserIcon size={22} />} accent={accent} badge={isAdmin(user) ? 'Admin' : undefined} />
     </nav>
   )
 }

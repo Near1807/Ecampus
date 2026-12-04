@@ -93,4 +93,12 @@ public class AnnonceController {
 
         return annonceService.getAnnoncesByAuteur(user.getId(), status);
     }
+
+    @GetMapping("/en-attente")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
+    public List<Annonce> getAllPendingAnnonces(
+            Authentication authentication) {
+
+        return annonceService.getAllPendingAnnonces(authentication);
+    }
 }

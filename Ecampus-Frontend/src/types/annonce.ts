@@ -88,6 +88,8 @@ export interface Annonce {
   descriptionLongue: string
   niveauPriorite: NiveauPriorite
   validationStatus: ValidationStatus
+  /** Auteur de l'annonce (renvoyé par le back, absent des annonces de démo du tableau). */
+  auteurId?: string
   /** id de la table `templates` (0 = STANDARD). */
   templateId: number
   /** Code stable du template (table `templates`), prioritaire sur templateId si fourni par l'API. */
