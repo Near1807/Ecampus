@@ -1,4 +1,4 @@
-package be.ecampus.ecampusbackend.model;
+package be.ecampus.ecampusbackend.common;
 
 /** Category of an announcement. The names must match the CHECK constraint in the database. */
 public enum Categorie {

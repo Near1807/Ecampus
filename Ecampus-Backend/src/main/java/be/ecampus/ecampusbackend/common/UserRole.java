@@ -1,4 +1,4 @@
-package be.ecampus.ecampusbackend.model;
+package be.ecampus.ecampusbackend.common;
 
 public enum UserRole {
     USER,
