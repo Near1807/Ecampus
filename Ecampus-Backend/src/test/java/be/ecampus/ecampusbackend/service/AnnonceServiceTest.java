@@ -432,4 +432,88 @@ class AnnonceServiceTest {
                 author.getId(), ValidationStatus.VALIDE
         );
     }
+
+    // ---------------------------------------------------------- pending annonces
+    @Test
+    void adminGetsAllPendingAnnonces() {
+        User admin = user(UserRole.ADMIN);
+        User author = user(UserRole.USER);
+
+        List<Annonce> annonces = List.of(
+                annonceBy(author),
+                annonceBy(user(UserRole.USER))
+        );
+
+        loggedInAs(admin);
+
+        when(annonceRepository.findByValidationStatus(ValidationStatus.EN_ATTENTE))
+                .thenReturn(annonces);
+
+        List<Annonce> result = annonceService.getAllPendingAnnonces(authentication);
+
+        assertEquals(annonces, result);
+
+        verify(annonceRepository).findByValidationStatus(ValidationStatus.EN_ATTENTE);
+    }
+
+    @Test
+    void superadminGetsAllPendingAnnonces() {
+        User superadmin = user(UserRole.SUPERADMIN);
+        List<Annonce> annonces = List.of(annonceBy(user(UserRole.USER)));
+
+        loggedInAs(superadmin);
+
+        when(annonceRepository.findByValidationStatus(ValidationStatus.EN_ATTENTE))
+                .thenReturn(annonces);
+
+        List<Annonce> result = annonceService.getAllPendingAnnonces(authentication);
+
+        assertEquals(annonces, result);
+
+        verify(annonceRepository).findByValidationStatus(ValidationStatus.EN_ATTENTE);
+    }
+
+    @Test
+    void regularUserCannotGetPendingAnnonces() {
+        loggedInAs(user(UserRole.USER));
+
+        assertApiError(
+                HttpStatus.FORBIDDEN,
+                () -> annonceService.getAllPendingAnnonces(authentication)
+        );
+
+        verify(annonceRepository, never()).findByValidationStatus(any());
+    }
+
+    @Test
+    void returnsEmptyListWhenThereAreNoPendingAnnonces() {
+        loggedInAs(user(UserRole.ADMIN));
+
+        when(annonceRepository.findByValidationStatus(ValidationStatus.EN_ATTENTE))
+                .thenReturn(List.of());
+
+        List<Annonce> result = annonceService.getAllPendingAnnonces(authentication);
+
+        assertNotNull(result);
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void pendingAnnoncesQueryDoesNotReturnValidatedAnnonces() {
+        User admin = user(UserRole.ADMIN);
+        loggedInAs(admin);
+
+        List<Annonce> pending = List.of(annonceBy(user(UserRole.USER)));
+
+        when(annonceRepository.findByValidationStatus(ValidationStatus.EN_ATTENTE))
+                .thenReturn(pending);
+
+        List<Annonce> result = annonceService.getAllPendingAnnonces(authentication);
+
+        assertEquals(pending, result);
+
+        verify(annonceRepository).findByValidationStatus(ValidationStatus.EN_ATTENTE);
+        verify(annonceRepository, never())
+                .findByValidationStatus(ValidationStatus.VALIDE);
+    }
 }
