@@ -129,8 +129,7 @@ jobs:
         run: npm run build
 
   # Tourne à chaque PR, en parallèle des autres jobs : un changement de code
-  # (fichier exclu par .dockerignore, écart entre mvnw et mvn...) peut casser
-  # l'image même quand les tests passent. Le cache garde le job rapide.
+  # entraîne l'exécution de tous les jobs. Le cache garde le job rapide.
   docker:
     name: Images Docker
     runs-on: ubuntu-latest
@@ -142,12 +141,6 @@ jobs:
       - name: Installer Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # Construit les services de docker-compose.yaml (même source de vérité
-      # qu'en local), sans publier les images.
-      # Cache GitHub Actions, un « scope » par image pour qu'elles ne
-      # s'écrasent pas. mode=max garde aussi les couches de l'étape de build
-      # (mvn dependency:go-offline, npm ci), sinon seules celles de l'image
-      # finale seraient réutilisées.
       - name: Construire les images (avec cache)
         uses: docker/bake-action@v7
         with:
