@@ -2,10 +2,12 @@ spring:
   application:
     name: Ecampus-Backend
 
+  profiles :
+    active : dev
+
   # Charge les variables du fichier .env (MAIL_USER, MAIL_PASSWORD, ...)
   config:
     import: optional:file:.env[.properties]
-
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:54322/postgres}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -46,7 +48,7 @@ spring:
 ecampus:
   bootstrap:
     superadmin:
-      mail: ${ECAMPUS_SUPERADMIN_MAIL:}
-      password: ${ECAMPUS_SUPERADMIN_PASSWORD:}
+      mail: ${ECAMPUS_SUPERADMIN_MAIL:23230@ecam.be}
+      password: ${ECAMPUS_SUPERADMIN_PASSWORD:steve123}
       firstname: ${ECAMPUS_SUPERADMIN_FIRSTNAME:Super}
       lastname: ${ECAMPUS_SUPERADMIN_LASTNAME:Admin}
