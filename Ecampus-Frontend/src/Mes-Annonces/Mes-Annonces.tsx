@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useLocation } from "react-router-dom";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
@@ -146,6 +147,15 @@ export function MesAnnonces() {
     const [annonces, setAnnonces] = useState(INITIAL_ANNONCES);
     const [draft, setDraft] = useState<Draft | null>(null);
     const [error, setError] = useState("");
+    const location = useLocation();
+    // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
+    // On ouvre le formulaire une seule fois par clé (sinon il se rouvrirait après « Annuler »).
+    const [handledKey, setHandledKey] = useState<string | null>(null);
+    if (location.state?.nouvelle && location.key !== handledKey) {
+        setHandledKey(location.key);
+        setError("");
+        setDraft((current) => current ?? EMPTY_DRAFT);
+    }
 
     function startNew() {
         setError("");
@@ -165,6 +175,15 @@ export function MesAnnonces() {
             expiresAt: annonce.expiresAt,
             images: [],
         });
+    }
+
+    function handleDelete(annonce: MyAnnonce) {
+        if (!window.confirm(`Supprimer l'annonce « ${annonce.titre} » ? Cette action est définitive.`)) {
+            return;
+        }
+        // Free the browser memory used by its pictures (local previews until the upload exists).
+        annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
+        setAnnonces(annonces.filter((a) => a.id !== annonce.id));
     }
 
     function cancel() {
@@ -374,7 +393,10 @@ export function MesAnnonces() {
                                     Créée le {formatDate(annonce.createdAt)}
                                     {annonce.expiresAt !== "" && " · Expire le " + formatDate(annonce.expiresAt)}
                                 </Small>
-                                <IconButton icon="edit" label="Modifier l'annonce" onClick={() => startEdit(annonce)} />
+                                <div className="flex gap-2">
+                                    <IconButton icon="edit" label="Modifier l'annonce" onClick={() => startEdit(annonce)} />
+                                    <IconButton icon="delete" label="Supprimer l'annonce" onClick={() => handleDelete(annonce)} />
+                                </div>
                             </div>
                         </Card>
                     ))}
