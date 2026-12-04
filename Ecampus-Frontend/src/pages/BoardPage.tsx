@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { BoardItem, type OpenHandler } from '../components/BoardItem'
 import { FilterBar } from '../components/layout/FilterBar'
-import { TopBar } from '../components/layout/TopBar'
 import type { FilterId } from '../config/categories'
 import { layoutDesktop } from '../layout/board'
 import { CORK, CREAM, FRAUNCES, MONO } from '../theme/tokens'
@@ -27,7 +26,6 @@ export function BoardPage({ annonces, accent, tilt, seed, onOpen }: BoardPagePro
   return (
     <div style={{ minHeight: '100vh', background: '#16110D', color: CREAM, fontFamily: FRAUNCES }}>
       <header style={{ borderBottom: '1px solid rgba(255,244,226,.12)' }}>
-        <TopBar accent={accent} />
         <FilterBar accent={accent} filter={filter} onChange={setFilter} />
       </header>
 

@@ -65,7 +65,7 @@ export function TopBar({ accent }: { accent: string }) {
         >
           Le tableau d'affichage de l'ECAM
         </span>
-      </a>
+      </Link>
 
       <nav
         aria-label="Navigation principale"
@@ -208,7 +208,7 @@ export function TopBar({ accent }: { accent: string }) {
           }}
         >
           <UserIcon />
-        </button>
+        </Link>
       </div>
     </div>
   );
