@@ -1,3 +1,6 @@
+import { USE_MOCK } from "../config/mock";
+import { MOCK_USER_NAMES } from "../data/mockUsers";
+
 export interface RegisterRequest {
   firstname: string;
   lastname: string;
@@ -18,4 +21,14 @@ export async function registerUser(data: RegisterRequest): Promise<void> {
   if (res.status === 400)
     throw new Error("Certaines informations sont invalides.");
   else throw new Error("Erreur serveur, réessaie plus tard.");
+}
+
+/** « Prénom Nom » d'un utilisateur (GET /api/users/{id}, autorisé à soi-même et aux admins). */
+export async function fetchUserName(id: string, signal?: AbortSignal): Promise<string> {
+  if (USE_MOCK) return MOCK_USER_NAMES[id] ?? "Auteur inconnu";
+
+  const res = await fetch(`/api/users/${id}`, { signal });
+  if (!res.ok) throw new Error(`GET /api/users/${id} → ${res.status}`);
+  const user = (await res.json()) as { firstname: string; lastname: string };
+  return `${user.firstname} ${user.lastname}`;
 }

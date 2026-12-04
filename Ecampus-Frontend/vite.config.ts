@@ -9,7 +9,8 @@ export default defineConfig({
     // En développement, les appels /api sont redirigés vers le backend Spring Boot
     // (même comportement que le proxy Nginx en Docker).
     proxy: {
-      '/api': 'http://localhost:8080',
+      // En local : localhost:8080. Dans Docker : http://backend:8080 (nom du service)
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
     },
   },
 })
