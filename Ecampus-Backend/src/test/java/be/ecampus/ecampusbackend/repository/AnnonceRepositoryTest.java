@@ -2,6 +2,7 @@ package be.ecampus.ecampusbackend.repository;
 
 import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
 
+import java.util.List;
 import be.ecampus.ecampusbackend.model.Annonce;
 import be.ecampus.ecampusbackend.model.Categorie;
 import be.ecampus.ecampusbackend.model.User;
@@ -38,6 +39,124 @@ public class AnnonceRepositoryTest {
     private User createUser(String firstname, String lastname, String mail) {
         return userRepository.saveAndFlush(
                 UserTestFactory.createUser(firstname, lastname, mail));
+    }
+
+    private Annonce createAnnonce(UUID authorId, String title) {
+        return annonceRepository.saveAndFlush(
+                new Annonce(
+                        authorId,
+                        Categorie.EVENEMENT,
+                        title,
+                        "Test content"
+                )
+        );
+    }
+
+    @Test
+    void findsAnnoncesByAuteurId() {
+
+        // Arrange
+        User author = createUser(
+                "Ada", "Lovelace", "ada@example.com"
+        );
+
+        User anotherAuthor = createUser(
+                "Grace", "Hopper", "grace@example.com"
+        );
+
+        Annonce first = createAnnonce(author.getId(), "First announcement");
+        Annonce second = createAnnonce(author.getId(), "Second announcement");
+
+        createAnnonce(anotherAuthor.getId(), "Other announcement");
+
+        // Act
+        var result = annonceRepository.findByAuteurId(author.getId());
+
+        // Assert
+        assertEquals(2, result.size());
+        assertTrue(result.stream().anyMatch(a -> a.getId().equals(first.getId())));
+        assertTrue(result.stream().anyMatch(a -> a.getId().equals(second.getId())));
+    }
+
+    @Test
+    void findsAnnoncesByAuteurIdAndValidationStatus() {
+
+        // Arrange
+        User author = createUser(
+                "Ada", "Lovelace", "ada@example.com"
+        );
+
+        User moderator = createUser(
+                "Grace", "Hopper", "grace@example.com"
+        );
+
+        Annonce pending = createAnnonce(
+                author.getId(), "Pending announcement"
+        );
+
+        Annonce validated = createAnnonce(
+                author.getId(), "Validated announcement"
+        );
+
+        validated.setValidationStatus(ValidationStatus.VALIDE);
+        validated.setModerateurId(moderator.getId());
+        validated.setModeratedAt(Instant.now().plusSeconds(5));
+
+        annonceRepository.saveAndFlush(validated);
+
+        // Act
+        var pendingResult = annonceRepository
+                .findByAuteurIdAndValidationStatus(
+                        author.getId(),
+                        ValidationStatus.EN_ATTENTE
+                );
+
+        var validatedResult = annonceRepository
+                .findByAuteurIdAndValidationStatus(
+                        author.getId(),
+                        ValidationStatus.VALIDE
+                );
+
+        // Assert
+        assertEquals(1, pendingResult.size());
+        assertEquals(pending.getId(), pendingResult.get(0).getId());
+
+        assertEquals(1, validatedResult.size());
+        assertEquals(validated.getId(), validatedResult.get(0).getId());
+    }
+
+    @Test
+    void findsAnnoncesByValidationStatus() {
+
+        // Arrange
+        User author = createUser(
+                "Ada", "Lovelace", "ada@example.com"
+        );
+
+        User moderator = createUser(
+                "Grace", "Hopper", "grace@example.com"
+        );
+
+        createAnnonce(author.getId(), "Pending announcement");
+
+        Annonce validated = createAnnonce(
+                author.getId(), "Validated announcement"
+        );
+
+        validated.setValidationStatus(ValidationStatus.VALIDE);
+        validated.setModerateurId(moderator.getId());
+        validated.setModeratedAt(Instant.now().plusSeconds(5));
+
+        annonceRepository.saveAndFlush(validated);
+
+        // Act
+        var result = annonceRepository.findByValidationStatus(
+                ValidationStatus.VALIDE
+        );
+
+        // Assert
+        assertEquals(1, result.size());
+        assertEquals(validated.getId(), result.get(0).getId());
     }
 
     @Test

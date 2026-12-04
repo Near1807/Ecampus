@@ -115,6 +115,29 @@ public class AnnonceService {
         return moderate(id, authentication, ValidationStatus.DECLINE);
     }
 
+    public List<Annonce> getAnnoncesByAuteur(
+            UUID auteurId,
+            ValidationStatus status) {
+
+        if (status == null) {
+            return annonceRepository.findByAuteurId(auteurId);
+        }
+
+        return annonceRepository.findByAuteurIdAndValidationStatus(
+                auteurId,
+                status
+        );
+    }
+
+
+    public List<Annonce> getAllPendingAnnonces(Authentication authentication) {
+        checkAdmin(authentication);
+
+        return annonceRepository.findByValidationStatus(
+                ValidationStatus.EN_ATTENTE
+        );
+    }
+
     private Annonce moderate(UUID id, Authentication authentication, ValidationStatus decision) {
         User moderator = checkAdmin(authentication);
         Annonce annonce = getAnnonceById(id);
