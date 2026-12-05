@@ -1,24 +1,29 @@
 import { useState, type FormEvent } from "react";
+import { Navigate } from "react-router-dom";
 import { ConversationItem } from "../components/ConversationItem.tsx";
 import { IconButton } from "../components/IconButton.tsx";
 import { Input } from "../components/Input.tsx";
 import { MessageBubble } from "../components/MessageBubble.tsx";
 import { Body, Label, Subtitle, Title } from "../components/Typography.tsx";
-import { DEV_USER_ID } from "../config/devUser.ts";
 import { useDiscussions, type ChatMessage, type Discussion } from "../hooks/useDiscussions.ts";
 
 /**
  * Discussions page, administrator view: the list of discussions on one side, the open thread
  * and its input on the other.
- * The conversations and their messages are read from the back-end (/api/messagerie), for the
- * temporary DEV_USER_ID until the login exists. Sending a message is still local only.
+ * The conversations and their messages of the logged-in user are read from the back-end
+ * (/api/messagerie). Without a valid login, the user is sent to /login.
+ * Sending a message is still local only.
  *
  * @returns The discussions page.
  */
 export function Conversations() {
-    const { discussions, setDiscussions, loading, error } = useDiscussions(DEV_USER_ID);
+    const { discussions, setDiscussions, loading, error, notAuthenticated } = useDiscussions();
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [draft, setDraft] = useState("");
+
+    if (notAuthenticated) {
+        return <Navigate to="/login" replace />;
+    }
 
     const selected = discussions.find((discussion) => discussion.id === selectedId);
 

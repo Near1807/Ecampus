@@ -1,3 +1,5 @@
+import { authFetch } from "./auth";
+
 /** Ce que renvoie le back (model/Conversation.java). */
 export interface ConversationDto {
   id: string;
@@ -16,14 +18,16 @@ export interface MessageDto {
   readAt: string | null;
 }
 
+// Routes protégées : authFetch ajoute le jeton (Authorization: Bearer ...).
+
 export async function fetchConversations(userId: string, signal?: AbortSignal): Promise<ConversationDto[]> {
-  const res = await fetch(`/api/messagerie/users/${userId}/conversations`, { signal });
+  const res = await authFetch(`/api/messagerie/users/${userId}/conversations`, { signal });
   if (!res.ok) throw new Error(`GET conversations → ${res.status}`);
   return (await res.json()) as ConversationDto[];
 }
 
 export async function fetchMessages(conversationId: string, signal?: AbortSignal): Promise<MessageDto[]> {
-  const res = await fetch(`/api/messagerie/conversations/${conversationId}/messages`, { signal });
+  const res = await authFetch(`/api/messagerie/conversations/${conversationId}/messages`, { signal });
   if (!res.ok) throw new Error(`GET messages → ${res.status}`);
   return (await res.json()) as MessageDto[];
 }
