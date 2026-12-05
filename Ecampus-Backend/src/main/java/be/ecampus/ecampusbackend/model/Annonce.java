@@ -1,5 +1,8 @@
 package be.ecampus.ecampusbackend.model;
 
+import be.ecampus.ecampusbackend.common.Categorie;
+import be.ecampus.ecampusbackend.common.NiveauPriorite;
+import be.ecampus.ecampusbackend.common.ValidationStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

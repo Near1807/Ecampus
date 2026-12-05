@@ -1,6 +1,8 @@
 package be.ecampus.ecampusbackend.service;
 
 import be.ecampus.ecampusbackend.exception.ApiException;
+import be.ecampus.ecampusbackend.common.Categorie;
+import be.ecampus.ecampusbackend.common.UserRole;
 import be.ecampus.ecampusbackend.model.*;
 import be.ecampus.ecampusbackend.repository.*;
 import org.junit.jupiter.api.BeforeEach;

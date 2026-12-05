@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import be.ecampus.ecampusbackend.exception.ApiException;
 import be.ecampus.ecampusbackend.model.Annonce;
 import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.ValidationStatus;
+import be.ecampus.ecampusbackend.common.ValidationStatus;
 import be.ecampus.ecampusbackend.repository.AnnonceRepository;
 
 /**

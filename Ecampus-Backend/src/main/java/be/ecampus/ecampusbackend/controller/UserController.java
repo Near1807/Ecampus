@@ -26,8 +26,8 @@ import be.ecampus.ecampusbackend.dto.UserDtos.UpdateProfileRequest;
 import be.ecampus.ecampusbackend.dto.UserDtos.UpdateRoleRequest;
 import be.ecampus.ecampusbackend.dto.UserDtos.UpdateStatusRequest;
 import be.ecampus.ecampusbackend.dto.UserDtos.UserResponse;
-import be.ecampus.ecampusbackend.model.UserRole;
-import be.ecampus.ecampusbackend.model.UserStatus;
+import be.ecampus.ecampusbackend.common.UserRole;
+import be.ecampus.ecampusbackend.common.UserStatus;
 import be.ecampus.ecampusbackend.service.UserService;
 import jakarta.validation.Valid;
 
