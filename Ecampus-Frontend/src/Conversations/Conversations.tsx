@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { ConversationItem } from "../components/ConversationItem.tsx";
 import { IconButton } from "../components/IconButton.tsx";
 import { Input } from "../components/Input.tsx";
@@ -17,7 +17,7 @@ import { useDiscussions, type ChatMessage, type Discussion } from "../hooks/useD
  * @returns The discussions page.
  */
 export function Conversations() {
-    const { discussions, setDiscussions, loading, error } = useDiscussions(DEV_USER_ID);
+    const { discussions, setDiscussions, loading, error, notAuthenticated } = useDiscussions();
     const location = useLocation();
     // Si on arrive depuis l'administration, on ouvre directement la discussion demandée.
     const [selectedId, setSelectedId] = useState<string | null>(location.state?.conversationId ?? null);
