@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { CREAM, MONO } from '../../theme/tokens'
 import { BoardIcon, ChatIcon, DocIcon, PlusIcon, ShieldIcon, UserIcon } from '../ui/icons'
 import { useAuth } from '../../auth/AuthContext'
 import { isAdmin } from '../../types/user'
+import { NavLink } from 'react-router-dom'
 
 const item = (active: boolean): CSSProperties => ({
   position: 'relative',
