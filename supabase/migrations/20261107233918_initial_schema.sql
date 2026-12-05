@@ -26,7 +26,7 @@ CREATE TABLE users (
     -- itself. Must never be returned by the API nor written to logs.
     password_hash      VARCHAR(255) NOT NULL,
 
-    two_factor_enabled BOOLEAN      NOT NULL DEFAULT TRUE,
+    two_factor_enabled BOOLEAN      NOT NULL DEFAULT FALSE,
     two_factor_secret  TEXT,
 
     status             VARCHAR(20)  NOT NULL DEFAULT 'ACTIF',
