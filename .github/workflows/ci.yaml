@@ -97,6 +97,10 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$f"
           done
 
+      # Le backend refuse de démarrer sans secret JWT : on en génère un, propre à ce run.
+      - name: Générer un secret JWT de test
+        run: echo "ECAMPUS_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')" >> "$GITHUB_ENV"
+
       - name: Compiler et lancer les tests
         run: ./mvnw -B verify
 
