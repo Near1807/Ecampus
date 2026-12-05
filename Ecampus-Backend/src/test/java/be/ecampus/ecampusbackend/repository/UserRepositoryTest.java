@@ -3,7 +3,7 @@ package be.ecampus.ecampusbackend.repository;
 import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
 
 import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.UserRole;
+import be.ecampus.ecampusbackend.common.UserRole;
 import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.Test;

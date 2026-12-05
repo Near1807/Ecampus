@@ -83,7 +83,13 @@ docker compose down              # tout arrêter
 
 ### Variables d'environnement
 
-Par défaut, le backend se connecte au Postgres de Supabase local. Pour changer ces valeurs, créez un fichier `.env` à la racine du projet :
+Les variables se règlent dans un fichier `.env` à la racine du projet, ignoré par git. Partez du modèle versionné, puis remplissez au minimum `ECAMPUS_JWT_SECRET` :
+
+```bash
+cp .env.example .env
+```
+
+Par défaut, le backend se connecte au Postgres de Supabase local. Pour changer ces valeurs, décommentez-les dans `.env` :
 
 ```env
 SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:54322/postgres

@@ -7,8 +7,8 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 
 import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.UserRole;
-import be.ecampus.ecampusbackend.model.UserStatus;
+import be.ecampus.ecampusbackend.common.UserRole;
+import be.ecampus.ecampusbackend.common.UserStatus;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

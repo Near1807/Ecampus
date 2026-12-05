@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fetchMe, NotAuthenticatedError } from '../api/auth'
 import { fetchConversations, fetchMessages, type ConversationDto, type MessageDto } from '../api/messagerie'
 import { formatMessageTime } from '../utils/date'
 
@@ -40,30 +41,37 @@ function toDiscussion(conv: ConversationDto, messages: MessageDto[], myId: strin
   }
 }
 
-/** Charge les conversations de l'utilisateur, avec leurs messages. */
-export function useDiscussions(userId: string) {
+/**
+ * Charge les conversations de l'utilisateur connecté (GET /api/users/me), avec leurs messages.
+ * notAuthenticated passe à true si personne n'est connecté (ou si le jeton a expiré).
+ */
+export function useDiscussions() {
   const [discussions, setDiscussions] = useState<Discussion[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [notAuthenticated, setNotAuthenticated] = useState(false)
 
   useEffect(() => {
     const ctrl = new AbortController()
-    fetchConversations(userId, ctrl.signal)
-      .then((convs) =>
+    fetchMe(ctrl.signal)
+      .then(async (me) => {
+        const convs = await fetchConversations(me.id, ctrl.signal)
         // Les messages de chaque conversation, tous en parallèle (pour l'aperçu dans la liste).
-        Promise.all(convs.map(async (c) => toDiscussion(c, await fetchMessages(c.id, ctrl.signal), userId))),
-      )
+        return Promise.all(convs.map(async (c) => toDiscussion(c, await fetchMessages(c.id, ctrl.signal), me.id)))
+      })
       .then((data) => {
         if (!ctrl.signal.aborted) setDiscussions(data)
       })
       .catch((e: unknown) => {
-        if (!ctrl.signal.aborted) setError(e instanceof Error ? e.message : 'Erreur inconnue')
+        if (ctrl.signal.aborted) return
+        if (e instanceof NotAuthenticatedError) setNotAuthenticated(true)
+        else setError(e instanceof Error ? e.message : 'Erreur inconnue')
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false)
       })
     return () => ctrl.abort()
-  }, [userId])
+  }, [])
 
-  return { discussions, setDiscussions, loading, error }
+  return { discussions, setDiscussions, loading, error, notAuthenticated }
 }

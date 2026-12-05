@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { login, verify2fa } from "../api/auth.ts";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
@@ -10,24 +12,45 @@ import { Label, Small, Title } from "../components/Typography.tsx";
 
 /**
  * Login page: logo and a card with the e-mail and password fields.
- * Visual only for now: submitting the form does not call the back-end yet.
+ * Submitting calls POST /api/auth/login. If the account requires a second verification (2FA),
+ * a code field replaces the password step and is sent to POST /api/auth/2fa/verify.
+ * Once logged in, the user is sent to the home page.
  *
  * @returns The full-screen login page (no navbar).
  */
 export function Login() {
+    const navigate = useNavigate();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [code, setCode] = useState("");
+    const [challengeToken, setChallengeToken] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
     /**
-     * Handles the submission of the login form. Temporary: it always shows the error banner,
-     * to preview its look until the call to the back-end is written.
+     * Handles the submission of the form: password step, then code step if a 2FA is required.
      *
      * @param event - Submit event of the form.
      */
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setErrorMessage("Adresse e-mail ou mot de passe incorrect");
+        setErrorMessage("");
+        setSubmitting(true);
+        try {
+            const response = challengeToken
+                ? await verify2fa(challengeToken, code.trim())
+                : await login(email.trim(), password);
+            if (response.mfaRequired && response.challengeToken) {
+                setChallengeToken(response.challengeToken);
+                setPassword("");
+            } else {
+                navigate("/", { replace: true });
+            }
+        } catch (error) {
+            setErrorMessage(error instanceof Error ? error.message : "Erreur inconnue");
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     return (
@@ -64,44 +87,64 @@ export function Login() {
                                 <Label color="muted">Accès réservé communauté ECAM Brussels</Label>
                             </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <div className="flex items-center justify-between">
-                                    <Label color="muted">Adresse e-mail</Label>
-                                    <Label color="muted">@ecam.be</Label>
+                            {challengeToken ? (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label color="muted">Code de vérification</Label>
+                                    <Input
+                                        label="Code de vérification"
+                                        icon="pin"
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                        required
+                                        maxLength={16}
+                                        placeholder="123456"
+                                        value={code}
+                                        onChange={setCode}
+                                    />
                                 </div>
-                                <Input
-                                    label="Adresse e-mail"
-                                    type="email"
-                                    icon="alternate_email"
-                                    autoComplete="email"
-                                    required
-                                    placeholder="prenom.nom@ecam.be"
-                                    value={email}
-                                    onChange={setEmail}
-                                />
-                            </div>
+                            ) : (
+                                <>
+                                    <div className="flex flex-col gap-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <Label color="muted">Adresse e-mail</Label>
+                                            <Label color="muted">@ecam.be</Label>
+                                        </div>
+                                        <Input
+                                            label="Adresse e-mail"
+                                            type="email"
+                                            icon="alternate_email"
+                                            autoComplete="email"
+                                            required
+                                            placeholder="prenom.nom@ecam.be"
+                                            value={email}
+                                            onChange={setEmail}
+                                        />
+                                    </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <div className="flex items-center justify-between">
-                                    <Label color="muted">Mot de passe</Label>
-                                    <TextLink href="/forgotten-password">Mot de passe oublié ?</TextLink>
-                                </div>
-                                <Input
-                                    label="Mot de passe"
-                                    type="password"
-                                    icon="lock"
-                                    autoComplete="current-password"
-                                    required
-                                    placeholder="••••••••••••"
-                                    value={password}
-                                    onChange={setPassword}
-                                />
-                            </div>
+                                    <div className="flex flex-col gap-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <Label color="muted">Mot de passe</Label>
+                                            <TextLink href="/forgotten-password">Mot de passe oublié ?</TextLink>
+                                        </div>
+                                        <Input
+                                            label="Mot de passe"
+                                            type="password"
+                                            icon="lock"
+                                            autoComplete="current-password"
+                                            required
+                                            maxLength={72}
+                                            placeholder="••••••••••••"
+                                            value={password}
+                                            onChange={setPassword}
+                                        />
+                                    </div>
+                                </>
+                            )}
 
                             {errorMessage ? <ErrorMessage>{errorMessage}</ErrorMessage> : null}
 
-                            <Button type="submit" size="lg" fullWidth>
-                                Se connecter
+                            <Button type="submit" size="lg" fullWidth disabled={submitting}>
+                                {challengeToken ? "Valider le code" : "Se connecter"}
                             </Button>
 
                             <div className="flex items-center gap-3">

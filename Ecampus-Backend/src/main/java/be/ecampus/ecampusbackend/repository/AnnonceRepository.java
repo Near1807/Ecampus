@@ -1,7 +1,7 @@
 package be.ecampus.ecampusbackend.repository;
 
 import be.ecampus.ecampusbackend.model.Annonce;
-import be.ecampus.ecampusbackend.model.ValidationStatus;
+import be.ecampus.ecampusbackend.common.ValidationStatus;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
