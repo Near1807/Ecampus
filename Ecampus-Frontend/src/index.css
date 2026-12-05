@@ -1,3 +1,100 @@
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Fraunces:ital,wght@0,400;0,600;0,700;1,400;1,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #16110d;
+}
+
+a {
+  color: #fff4e2;
+}
+a:hover {
+  color: #ffd7c9;
+}
+
+/* Texte réservé aux lecteurs d'écran */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Annonces cliquables : curseur, léger soulèvement au survol, anneau au clavier */
+.board-item {
+  cursor: pointer;
+}
+.board-item > * {
+  transition: transform 0.2s ease;
+}
+.board-item:hover {
+  z-index: 4;
+}
+.board-item:hover > * {
+  transform: translateY(-5px) scale(1.012);
+}
+.board-item:focus-visible {
+  outline: 3px solid #fff4e2;
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+@media (hover: none) {
+  .board-item:hover > * {
+    transform: none;
+  }
+}
+
+/* Un titre trop long pour sa carte passe à la ligne au lieu de dépasser */
+h2 {
+  overflow-wrap: anywhere;
+}
+
+input::placeholder {
+  color: rgba(255, 244, 226, 0.62);
+}
+
+/* Tableau desktop : repli en 2 colonnes puis 1 colonne */
+@media (max-width: 1100px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: auto !important;
+  }
+  .board > * {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    min-height: 230px;
+  }
+  .board > .wide {
+    grid-column: span 2 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .wrap {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+  .board {
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 20px 16px !important;
+    gap: 28px !important;
+  }
+  .board > .wide {
+    grid-column: auto !important;
+  }
+  .legend {
+    margin-left: 0 !important;
+  }
+}
+
 @import "tailwindcss";
 
 @theme {

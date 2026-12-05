@@ -3,7 +3,10 @@ import vesteImg from '../assets/veste-en-jean.jpg'
 
 const base = { validationStatus: 'VALIDE', createdAt: '2026-10-12T09:00:00Z' } as const
 
-/** Données de démonstration (reprennent la maquette). Utilisées tant que VITE_USE_MOCK !== 'false'. */
+/**
+ * Données de démonstration (reprennent la maquette). Utilisées tant que VITE_USE_MOCK !== 'false'.
+ * ⚠ Les textes de la fiche détaillée (paragraphes, infos, programme, contact) sont des EXEMPLES à remplacer.
+ */
 export const MOCK_ANNONCES: Annonce[] = [
   {
     ...base,
@@ -16,6 +19,7 @@ export const MOCK_ANNONCES: Annonce[] = [
       'Deux jours pour imaginer, coder et présenter un projet en équipe. Ouvert à toutes les années, débutants bienvenus.',
     descriptionCourte: 'Deux jours pour imaginer, coder et présenter un projet en équipe.',
     eventDate: '2026-11-07T09:00:00Z',
+    expiresAt: '2026-11-09T00:00:00Z',
     details: {
       kicker: 'Événement · Cercle informatique',
       kickerCourt: 'Événement',
@@ -28,6 +32,23 @@ export const MOCK_ANNONCES: Annonce[] = [
       ctaLabel: "S'inscrire avant le 30 oct. →",
       ctaLabelCourt: "S'inscrire →",
       ctaHref: '#',
+      paragraphes: [
+        'Le Cercle informatique organise un hackathon de 48 heures ouvert à toutes les années. Par équipes, vous imaginez, codez et présentez un prototype avant la remise des prix.',
+        "Aucun niveau minimum n'est requis : des mentors sont présents tout le week-end pour aider les débutants, et il est possible de former son équipe sur place.",
+      ],
+      programme: [
+        { heure: 'Sam. 10 h', titre: 'Accueil et présentation du défi' },
+        { heure: 'Sam. 11 h', titre: 'Début du hackathon' },
+        { heure: 'Dim. 11 h', titre: 'Fin du développement' },
+        { heure: 'Dim. 14 h', titre: 'Présentations et remise des prix' },
+      ],
+      infos: [
+        { label: 'Équipes', value: '3 à 5 personnes' },
+        { label: 'Inscription', value: "Avant le 30 octobre, via le bouton ci-dessous" },
+        { label: 'Prix', value: 'Gratuit' },
+        { label: 'À apporter', value: 'Votre ordinateur portable' },
+      ],
+      contact: { nom: 'Cercle informatique', email: 'contact@exemple.be' },
     },
   },
   {
@@ -40,6 +61,7 @@ export const MOCK_ANNONCES: Annonce[] = [
     descriptionLongue:
       'Équipes de 2 à 5 étudiants, suivies par un enseignant. Présentation des projets retenus en janvier.',
     descriptionCourte: 'Équipes de 2 à 5 étudiants, suivies par un enseignant.',
+    expiresAt: '2026-11-30T00:00:00Z',
     details: {
       kicker: 'Appel à projets',
       ref: 'Réf. AP-26-04',
@@ -48,6 +70,21 @@ export const MOCK_ANNONCES: Annonce[] = [
       ctaLabel: 'Lire le cahier des charges →',
       ctaLabelCourt: 'Détails →',
       ctaHref: '#',
+      paragraphes: [
+        "Une idée pour réduire l'empreinte du campus : énergie, déchets, mobilité, alimentation ? Cet appel à projets soutient les initiatives portées par des étudiants.",
+        'Chaque équipe de 2 à 5 étudiants est suivie par un enseignant référent. Les projets retenus seront présentés en janvier.',
+      ],
+      programme: [
+        { heure: '30 nov.', titre: 'Date limite de dépôt des projets' },
+        { heure: 'Décembre', titre: 'Sélection des projets' },
+        { heure: 'Janvier', titre: 'Présentation des projets retenus' },
+      ],
+      infos: [
+        { label: 'Équipes', value: '2 à 5 étudiants' },
+        { label: 'Encadrement', value: 'Un enseignant référent' },
+        { label: 'Dossier', value: 'Cahier des charges (PDF)' },
+      ],
+      contact: { nom: 'Comité développement durable', email: 'contact@exemple.be' },
     },
   },
   {
@@ -67,6 +104,17 @@ export const MOCK_ANNONCES: Annonce[] = [
       rubrique: 'Journal étudiant',
       etiquette: 'Journal',
       ctaHref: '#',
+      paragraphes: [
+        "Depuis la rentrée, une dizaine d'étudiants se retrouvent chaque mardi soir au labo pour concevoir un robot capable de suivre une ligne et d'éviter des obstacles.",
+        'Objectif : participer à une première compétition inter-écoles au printemps. Le prototype actuel réussit déjà le parcours de base ; il reste à fiabiliser la détection des obstacles.',
+        "L'équipe cherche encore des renforts, en particulier en électronique et en code embarqué. Les nouveaux venus sont accueillis à chaque séance.",
+      ],
+      infos: [
+        { label: 'Réunions', value: 'Chaque mardi soir, au labo' },
+        { label: 'Profils recherchés', value: 'Électronique, code embarqué' },
+        { label: 'Prochaine échéance', value: 'Compétition inter-écoles, au printemps' },
+      ],
+      contact: { nom: 'Cercle robotique', email: 'contact@exemple.be' },
     },
   },
   {
@@ -77,7 +125,20 @@ export const MOCK_ANNONCES: Annonce[] = [
     templateId: 5,
     titre: 'Calculatrice graphique',
     descriptionLongue: 'Auditoire 1, lundi matin.',
-    details: { kicker: 'Objet trouvé', note: "À récupérer à l'accueil" },
+    details: {
+      kicker: 'Objet trouvé',
+      note: "À récupérer à l'accueil",
+      lieu: 'Auditoire 1',
+      paragraphes: [
+        "Une calculatrice graphique a été trouvée à l'auditoire 1, lundi matin. Elle est conservée à l'accueil.",
+        'Pour la récupérer, il suffit de donner la marque et le modèle.',
+      ],
+      infos: [
+        { label: 'Trouvée', value: 'Auditoire 1, lundi matin' },
+        { label: 'Conservée', value: "À l'accueil" },
+        { label: 'Pour la récupérer', value: 'Indiquer la marque et le modèle' },
+      ],
+    },
   },
   {
     ...base,
@@ -87,7 +148,23 @@ export const MOCK_ANNONCES: Annonce[] = [
     templateId: 8,
     titre: 'Afterwork du cercle',
     descriptionLongue: 'Jeudi 22 octobre, dès 18 h · Cafétéria',
-    details: { kicker: 'Événement', signature: 'Publié par le Bureau des étudiants' },
+    details: {
+      kicker: 'Événement',
+      signature: 'Publié par le Bureau des étudiants',
+      dateLabel: 'Jeudi 22 octobre',
+      horaire: 'Dès 18 h',
+      lieu: 'Cafétéria',
+      paragraphes: [
+        'Le cercle vous invite à un afterwork à la cafétéria : une occasion de se retrouver, de rencontrer les autres cercles et de discuter de la suite de l\'année.',
+        'Venez seul ou entre amis, tout le monde est bienvenu.',
+      ],
+      infos: [
+        { label: 'Quand', value: 'Jeudi 22 octobre, dès 18 h' },
+        { label: 'Où', value: 'Cafétéria' },
+        { label: 'Organisé par', value: 'Le Bureau des étudiants' },
+      ],
+      contact: { nom: 'Bureau des étudiants', email: 'contact@exemple.be' },
+    },
   },
   {
     ...base,
@@ -97,7 +174,21 @@ export const MOCK_ANNONCES: Annonce[] = [
     templateId: 6,
     titre: 'Clé USB noire avec un porte-clé fusée',
     descriptionLongue: "Labo d'électronique, mercredi.",
-    details: { kicker: 'Objet trouvé', ctaLabel: "C'est la mienne →", ctaHref: '#' },
+    details: {
+      kicker: 'Objet trouvé',
+      ctaLabel: "C'est la mienne →",
+      ctaHref: '#',
+      lieu: "Labo d'électronique",
+      paragraphes: [
+        "Une clé USB noire, munie d'un porte-clé en forme de fusée, a été trouvée au labo d'électronique mercredi.",
+        'Si elle est à vous, décrivez son contenu pour la récupérer.',
+      ],
+      infos: [
+        { label: 'Description', value: 'Clé USB noire, porte-clé fusée' },
+        { label: 'Trouvée', value: "Labo d'électronique, mercredi" },
+        { label: 'Pour la récupérer', value: 'Décrire son contenu' },
+      ],
+    },
   },
   {
     ...base,
@@ -107,7 +198,18 @@ export const MOCK_ANNONCES: Annonce[] = [
     templateId: 4,
     titre: "La bibliothèque reste ouverte jusqu'à 19 h pendant la session d'examens.",
     descriptionLongue: '',
-    details: { kicker: 'Brève · Journal', kickerCourt: 'Brève' },
+    details: {
+      kicker: 'Brève · Journal',
+      kickerCourt: 'Brève',
+      horaire: "Jusqu'à 19 h",
+      paragraphes: [
+        "Pendant toute la session d'examens, la bibliothèque prolonge ses horaires et reste ouverte jusqu'à 19 h.",
+      ],
+      infos: [
+        { label: 'Horaire', value: "Jusqu'à 19 h" },
+        { label: 'Période', value: "Pendant la session d'examens" },
+      ],
+    },
   },
   {
     ...base,
@@ -117,12 +219,22 @@ export const MOCK_ANNONCES: Annonce[] = [
     templateId: 9,
     titre: 'Collecte de sang',
     descriptionLongue: 'Mardi 3 novembre, salle polyvalente.',
+    eventDate: '2026-11-03T09:00:00Z',
     details: {
       kicker: 'Événement',
       kickerCourt: 'Santé',
       dateLabel: 'Mardi 3 novembre',
       lieu: 'Salle polyvalente',
       note: 'Sans rendez-vous',
+      paragraphes: [
+        'Une collecte de sang a lieu sur le campus. Un don de sang peut sauver plusieurs vies, et chaque participation compte.',
+        "Aucune inscription n'est nécessaire : présentez-vous directement à la salle polyvalente.",
+      ],
+      infos: [
+        { label: 'Inscription', value: 'Sans rendez-vous' },
+        { label: 'À prévoir', value: "Une pièce d'identité" },
+        { label: 'Conseil', value: 'Bien manger et boire avant de venir' },
+      ],
     },
   },
   {
@@ -133,6 +245,7 @@ export const MOCK_ANNONCES: Annonce[] = [
     templateId: 10,
     titre: "L'IA dans l'industrie",
     descriptionLongue: 'Conférence ouverte à tous.',
+    eventDate: '2026-11-18T12:30:00Z',
     details: {
       kicker: 'Événement · Conférence',
       kickerCourt: 'Conférence',
@@ -141,6 +254,19 @@ export const MOCK_ANNONCES: Annonce[] = [
       horaire: '12 h 30',
       lieu: 'Auditoire principal',
       lieuCourt: 'Auditoire',
+      paragraphes: [
+        "Comment l'intelligence artificielle change-t-elle concrètement le travail des ingénieurs dans l'industrie ? Un professionnel vient présenter des cas réels, leurs bénéfices et leurs limites.",
+        'La conférence est ouverte à tous les étudiants, quelle que soit leur année.',
+      ],
+      programme: [
+        { heure: '12 h 30', titre: 'Accueil' },
+        { heure: '12 h 45', titre: 'Exposé' },
+        { heure: '13 h 30', titre: 'Questions et discussion' },
+      ],
+      infos: [
+        { label: 'Intervenant', value: "[Nom de l'intervenant]" },
+        { label: 'Public', value: 'Ouvert à tous' },
+      ],
     },
   },
   {
@@ -157,6 +283,15 @@ export const MOCK_ANNONCES: Annonce[] = [
       quand: 'lundi',
       imageUrl: vesteImg,
       imageAlt: "Photo de l'objet trouvé",
+      paragraphes: [
+        "Une veste en jean, taille M, a été oubliée à la cafétéria lundi. Elle est conservée à l'accueil.",
+        'Merci de décrire la veste (poches, boutons, marque) pour la récupérer.',
+      ],
+      infos: [
+        { label: 'Taille', value: 'M' },
+        { label: 'Trouvée', value: 'Cafétéria, lundi' },
+        { label: 'Conservée', value: "À l'accueil" },
+      ],
     },
   },
   {
@@ -171,6 +306,17 @@ export const MOCK_ANNONCES: Annonce[] = [
       kicker: 'Appel à projet · Projet étudiant',
       kickerCourt: 'Projet étudiant',
       tags: ['Java', 'React', 'IoT'],
+      paragraphes: [
+        "Notre équipe développe une application de domotique pour son projet de fin d'année : un back-end en Java, une interface en React et quelques objets connectés.",
+        "Nous cherchons deux développeurs pour nous rejoindre, quel que soit votre niveau : l'important est d'avoir envie d'apprendre et de livrer.",
+      ],
+      infos: [
+        { label: 'Profils recherchés', value: '2 développeurs' },
+        { label: 'Technologies', value: 'Java, React, IoT' },
+        { label: 'Réunions', value: "Chaque jeudi midi" },
+        { label: 'Durée', value: "Projet de fin d'année" },
+      ],
+      contact: { nom: "Équipe projet", email: 'contact@exemple.be' },
     },
   },
   {
@@ -183,6 +329,55 @@ export const MOCK_ANNONCES: Annonce[] = [
     descriptionLongue:
       "Rédaction, photo ou mise en page : rejoignez l'équipe du prochain numéro.",
     descriptionCourte: "Rédaction, photo, mise en page : rejoins l'équipe.",
-    details: { kicker: 'Journal', ctaLabel: 'Nous écrire →', ctaHref: '#' },
+    details: {
+      kicker: 'Journal',
+      ctaLabel: 'Nous écrire →',
+      ctaHref: '#',
+      paragraphes: [
+        "Le Journal de l'ECAM prépare son prochain numéro et cherche de nouveaux membres : rédacteurs, photographes, mise en page.",
+        "Pas besoin d'expérience : une première contribution suffit pour rejoindre l'équipe.",
+      ],
+      infos: [
+        { label: 'Postes', value: 'Rédaction, photo, mise en page' },
+        { label: 'Expérience', value: 'Non requise' },
+      ],
+      contact: { nom: 'Rédaction du journal', email: 'contact@exemple.be' },
+    },
+  },
+  {
+    id: 'mock-attente-afterwork',
+    categorie: 'EVENEMENT',
+    niveauPriorite: 'STANDARD',
+    validationStatus: 'EN_ATTENTE',
+    templateId: 0,
+    titre: 'Afterwork de rentrée',
+    descriptionCourte: 'Afterwork du cercle, jeudi prochain.',
+    descriptionLongue: "Afterwork de rentrée du cercle à la cafétéria principale, jusqu'à 23h30.",
+    auteurId: 'mock-user-julie',
+    createdAt: '2026-11-16T09:00:00Z',
+  },
+  {
+    id: 'mock-attente-ti83',
+    categorie: 'OBJET_A_DONNER',
+    niveauPriorite: 'STANDARD',
+    validationStatus: 'EN_ATTENTE',
+    templateId: 0,
+    titre: 'Calculatrice TI-83 à donner',
+    descriptionCourte: 'En bon état, à venir chercher au bâtiment A.',
+    descriptionLongue: 'TI-83 en bon état, piles neuves. À venir chercher au bâtiment A.',
+    auteurId: 'mock-user-lucas',
+    createdAt: '2026-11-18T09:00:00Z',
+  },
+  {
+    id: 'mock-refusee-cours',
+    categorie: 'PUBLICITE',
+    niveauPriorite: 'STANDARD',
+    validationStatus: 'DECLINE',
+    templateId: 0,
+    titre: 'Cours particuliers pas chers',
+    descriptionCourte: 'Contactez-moi en privé.',
+    descriptionLongue: 'Cours particuliers dans toutes les matières, contactez-moi en privé.',
+    auteurId: 'mock-user-marc',
+    createdAt: '2026-11-08T09:00:00Z',
   },
 ]

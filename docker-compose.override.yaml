@@ -1,0 +1,34 @@
+# Chargé automatiquement par "docker compose up" (mode dev + watch)
+# Appuie sur "w" dans le terminal pour activer le watch.
+# Pour lancer la prod (Nginx) sans ce fichier : docker compose -f docker-compose.yaml up
+services:
+  backend:
+    develop:
+      watch:
+        # Java doit être recompilé : on reconstruit l'image
+        - action: rebuild
+          path: ./Ecampus-Backend/src
+        - action: rebuild
+          path: ./Ecampus-Backend/pom.xml
+
+  frontend:
+    build:
+      target: dev            # utilise l'étape "dev" du Dockerfile (Vite)
+    ports: !override
+      - "5173:5173"          # remplace le "3000:80" de la prod
+    environment:
+      API_PROXY_TARGET: http://backend:8080
+    develop:
+      watch:
+        # Code source : copié directement dans le conteneur, Vite recharge tout seul
+        - action: sync
+          path: ./Ecampus-Frontend/src
+          target: /app/src
+        - action: sync
+          path: ./Ecampus-Frontend/public
+          target: /app/public
+        # Dépendances ou config : il faut reconstruire l'image
+        - action: rebuild
+          path: ./Ecampus-Frontend/package.json
+        - action: rebuild
+          path: ./Ecampus-Frontend/vite.config.ts

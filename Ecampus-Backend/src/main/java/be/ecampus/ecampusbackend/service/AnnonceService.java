@@ -129,6 +129,15 @@ public class AnnonceService {
         );
     }
 
+
+    public List<Annonce> getAllPendingAnnonces(Authentication authentication) {
+        checkAdmin(authentication);
+
+        return annonceRepository.findByValidationStatus(
+                ValidationStatus.EN_ATTENTE
+        );
+    }
+
     private Annonce moderate(UUID id, Authentication authentication, ValidationStatus decision) {
         User moderator = checkAdmin(authentication);
         Annonce annonce = getAnnonceById(id);

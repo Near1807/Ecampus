@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BoardItem } from '../components/BoardItem'
+import { BoardItem, type OpenHandler } from '../components/BoardItem'
 import { FilterBar } from '../components/layout/FilterBar'
 import type { FilterId } from '../config/categories'
 import { layoutDesktop } from '../layout/board'
@@ -12,17 +12,19 @@ interface BoardPageProps {
   tilt: boolean
   /** 0 = disposition par défaut ; un autre entier donne une autre disposition. */
   seed: number
+  /** Clic sur une annonce : ouvre sa fiche détaillée. */
+  onOpen?: OpenHandler
 }
 
 /** Page principale (desktop) : en-tête, filtres et tableau en liège rempli depuis le coin haut gauche. */
-export function BoardPage({ annonces, accent, tilt, seed }: BoardPageProps) {
+export function BoardPage({ annonces, accent, tilt, seed, onOpen }: BoardPageProps) {
   const [filter, setFilter] = useState<FilterId>('all')
 
   const byId = useMemo(() => new Map(annonces.map((a) => [a.id, a])), [annonces])
   const slots = useMemo(() => layoutDesktop(annonces, seed), [annonces, seed])
 
   return (
-    <div style={{ minHeight: '100%', background: '#16110D', color: CREAM, fontFamily: FRAUNCES }}>
+    <div style={{ minHeight: '100vh', background: '#16110D', color: CREAM, fontFamily: FRAUNCES }}>
       <header style={{ borderBottom: '1px solid rgba(255,244,226,.12)' }}>
         <FilterBar accent={accent} filter={filter} onChange={setFilter} />
       </header>
@@ -45,6 +47,7 @@ export function BoardPage({ annonces, accent, tilt, seed }: BoardPageProps) {
                   accent={accent}
                   tilt={tilt}
                   dimmed={filter !== 'all' && annonce.categorie !== filter}
+                  onOpen={onOpen}
                 />
               )
             })}
