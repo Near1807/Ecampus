@@ -5,8 +5,10 @@ services:
     container_name: ecampus-backend
     ports:
       - "8080:8080"
+    # .env optionnel : absent en CI (le build n'en a pas besoin). En local, copier .env.example en .env.
     env_file:
-    - .env
+      - path: .env
+        required: false
     environment:
       # Base Postgres de Supabase local (lancée avec `npx supabase start`, port 54322)
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://host.docker.internal:54322/postgres}
