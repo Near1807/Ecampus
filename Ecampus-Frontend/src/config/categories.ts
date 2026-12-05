@@ -1,4 +1,4 @@
-import type { CategorieAffichage } from '../types/annonce'
+import type { CategorieAffichage, NiveauPriorite } from '../types/annonce'
 
 export type FilterId = 'all' | CategorieAffichage
 
@@ -17,3 +17,21 @@ export const FILTERS: FilterDef[] = [
   { id: 'JOURNAL', label: 'Journal', swatch: '#F3EEE3' },
   { id: 'APPEL_A_PROJET', label: 'Appels à projet', swatch: '#3D6BB3' },
 ]
+
+/** Nom lisible de chaque catégorie (fiche détaillée). */
+export const CATEGORY_LABELS: Record<CategorieAffichage, string> = {
+  EVENEMENT: 'Événement',
+  OBJET_TROUVE: 'Objet trouvé',
+  OBJET_A_DONNER: 'Objet à donner',
+  APPEL_A_PROJET: 'Appel à projets',
+  PUBLICITE: 'Publicité',
+  ANNONCE_ADMINISTRATION: "Annonce de l'administration",
+  JOURNAL: 'Journal',
+}
+
+/** Étiquette affichée selon le niveau de priorité (vide pour STANDARD). */
+export const PRIORITY_LABELS: Record<NiveauPriorite, string> = {
+  A_LA_UNE: 'À la une',
+  HAUTE_PRIORITE: 'Important',
+  STANDARD: '',
+}
