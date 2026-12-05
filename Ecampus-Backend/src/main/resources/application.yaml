@@ -31,8 +31,9 @@ spring:
 #            enable : true
 
   mail:
-    host: localhost
-    port: 54325
+    host: ${MAIL_HOST:localhost}  # localhost :  lorsqu'on le lance en local , 
+    # Mail_host:adresse ip de l'host dans le conteneur  est celle du pc dans lequelle tourne le Mailpit.    
+    port: ${MAIL_PORT:54325}
     username: ""
     password: ""
     properties:

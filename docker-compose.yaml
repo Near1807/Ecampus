@@ -5,6 +5,8 @@ services:
     container_name: ecampus-backend
     ports:
       - "8080:8080"
+    env_file:
+    - .env
     environment:
       # Base Postgres de Supabase local (lancée avec `npx supabase start`, port 54322)
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://host.docker.internal:54322/postgres}
@@ -15,6 +17,8 @@ services:
       ECAMPUS_JWT_SECRET: ${ECAMPUS_JWT_SECRET:-}
       ECAMPUS_SUPERADMIN_MAIL: ${ECAMPUS_SUPERADMIN_MAIL:-}
       ECAMPUS_SUPERADMIN_PASSWORD: ${ECAMPUS_SUPERADMIN_PASSWORD:-}
+      # port de mailpit :  localhost
+      MAIL_HOST: host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
