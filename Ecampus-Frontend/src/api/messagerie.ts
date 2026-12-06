@@ -19,6 +19,8 @@ export interface MessageDto {
   readAt: string | null;
 }
 
+// Routes protégées : authFetch ajoute le jeton (Authorization: Bearer ...).
+
 export async function fetchConversations(userId: string, signal?: AbortSignal): Promise<ConversationDto[]> {
   if (USE_MOCK) return MOCK_CONVERSATIONS.filter((c) => c.userId === userId || c.adminId === userId);
 

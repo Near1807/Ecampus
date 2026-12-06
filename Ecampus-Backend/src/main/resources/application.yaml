@@ -2,10 +2,12 @@ spring:
   application:
     name: Ecampus-Backend
 
+  profiles :
+    active : dev
+
   # Charge les variables du fichier .env (MAIL_USER, MAIL_PASSWORD, ...)
   config:
     import: optional:file:.env[.properties]
-
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:54322/postgres}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -29,8 +31,9 @@ spring:
 #            enable : true
 
   mail:
-    host: localhost
-    port: 54325
+    host: ${MAIL_HOST:localhost}  # localhost :  lorsqu'on le lance en local , 
+    # Mail_host:adresse ip de l'host dans le conteneur  est celle du pc dans lequelle tourne le Mailpit.    
+    port: ${MAIL_PORT:54325}
     username: ""
     password: ""
     properties:
@@ -41,12 +44,30 @@ spring:
             enable: false
 
 
-# Premier superadmin, créé au démarrage s'il n'en existe aucun (voir SuperAdminBootstrap).
-# Bloc de premier niveau (pas sous "spring:"), sinon la propriété n'est jamais lue.
+# Bloc de premier niveau (pas sous "spring:"), sinon les propriétés ne sont jamais lues.
+# Aucun secret ici : les valeurs viennent des variables d'environnement ou du fichier .env.
 ecampus:
+  # Premier superadmin, créé au démarrage s'il n'en existe aucun (voir SuperAdminBootstrap).
+  # Sans ECAMPUS_SUPERADMIN_MAIL / _PASSWORD, aucun compte n'est créé (simple avertissement).
   bootstrap:
     superadmin:
       mail: ${ECAMPUS_SUPERADMIN_MAIL:}
       password: ${ECAMPUS_SUPERADMIN_PASSWORD:}
       firstname: ${ECAMPUS_SUPERADMIN_FIRSTNAME:Super}
       lastname: ${ECAMPUS_SUPERADMIN_LASTNAME:Admin}
+
+  # JWT (voir SecurityConfig et JwtService).
+  # secret : au moins 32 octets aléatoires (openssl rand -base64 48). Obligatoire : sans lui,
+  #          l'application refuse de démarrer.
+  # access-ttl : durée du jeton d'accès ; challenge-ttl : durée du jeton de challenge 2FA.
+  jwt:
+    secret: ${ECAMPUS_JWT_SECRET:}
+    access-ttl: 1h # duree du JWT.
+    challenge-ttl: 5m # duree du token de verification.
+
+
+springdoc :  
+  swagger-ui : 
+    persist-authorization : true # Permettra a OPENAPI swagger UI de garde l'authorisation apres Authentification pour travailler.
+    # grace au AUTHORIZE Le JWT token va etre inserer automatiquement dans les autres requetes pour que nous puissions tester les autre routes 
+    # sans problemes

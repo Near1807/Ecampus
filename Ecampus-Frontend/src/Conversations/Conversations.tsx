@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { envoyerMessage, marquerCommeLus } from "../api/messagerie.ts";
 import { ConversationItem } from "../components/ConversationItem.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
@@ -7,20 +7,20 @@ import { IconButton } from "../components/IconButton.tsx";
 import { Input } from "../components/Input.tsx";
 import { MessageBubble } from "../components/MessageBubble.tsx";
 import { Body, Label, Subtitle, Title } from "../components/Typography.tsx";
-import { DEV_USER_ID } from "../config/devUser.ts";
 import { useDiscussions, type ChatMessage, type Discussion } from "../hooks/useDiscussions.ts";
 import { formatMessageTime } from "../utils/date.ts";
 
 /**
  * Discussions page, administrator view: the list of discussions on one side, the open thread
  * and its input on the other.
- * The conversations and their messages are read from the back-end (/api/messagerie), for the
- * temporary DEV_USER_ID until the login exists. Sending a message saves it through the API.
+ * The conversations and their messages of the logged-in user are read from the back-end
+ * (/api/messagerie). Without a valid login, the user is sent to /login.
+ * Sending a message saves it through the API.
  *
  * @returns The discussions page.
  */
 export function Conversations() {
-    const { discussions, setDiscussions, loading, error } = useDiscussions(DEV_USER_ID);
+    const { discussions, setDiscussions, loading, error, notAuthenticated, meId } = useDiscussions();
     const location = useLocation();
     // Si on arrive depuis l'administration, on ouvre directement la discussion demandée.
     const [selectedId, setSelectedId] = useState<string | null>(location.state?.conversationId ?? null);
@@ -28,15 +28,20 @@ export function Conversations() {
     const [sending, setSending] = useState(false);
     const [sendError, setSendError] = useState("");
 
-    const selected = discussions.find((discussion) => discussion.id === selectedId);
-
     // À chaque ouverture d'une discussion, ses messages sont marqués comme lus côté back.
     useEffect(() => {
-        if (selectedId === null) return;
-        marquerCommeLus(selectedId, DEV_USER_ID).catch(() => {
+        if (selectedId === null || meId === null) return;
+        marquerCommeLus(selectedId, meId).catch(() => {
             // Pas grave si ça échoue : la discussion reste lisible, elle sera marquée la prochaine fois.
         });
-    }, [selectedId]);
+    }, [selectedId, meId]);
+
+    // Après les hooks : React interdit d'appeler un hook après un return conditionnel.
+    if (notAuthenticated) {
+        return <Navigate to="/login" replace />;
+    }
+
+    const selected = discussions.find((discussion) => discussion.id === selectedId);
 
     function updateSelected(change: (discussion: Discussion) => Discussion) {
         setDiscussions(discussions.map((discussion) => (discussion.id === selectedId ? change(discussion) : discussion)));
@@ -44,14 +49,14 @@ export function Conversations() {
 
     async function handleSend(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (draft.trim() === "" || selectedId === null) {
+        if (draft.trim() === "" || selectedId === null || meId === null) {
             return;
         }
         setSending(true);
         setSendError("");
         try {
             // Le back enregistre le message et renvoie sa version officielle (id, date).
-            const saved = await envoyerMessage(selectedId, DEV_USER_ID, draft.trim());
+            const saved = await envoyerMessage(selectedId, meId, draft.trim());
             const time = formatMessageTime(saved.createdAt);
             const newMessage: ChatMessage = {
                 id: saved.id,

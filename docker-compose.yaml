@@ -5,11 +5,22 @@ services:
     container_name: ecampus-backend
     ports:
       - "8080:8080"
+    # .env optionnel : absent en CI (le build n'en a pas besoin). En local, copier .env.example en .env.
+    env_file:
+      - path: .env
+        required: false
     environment:
       # Base Postgres de Supabase local (lancée avec `npx supabase start`, port 54322)
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://host.docker.internal:54322/postgres}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-postgres}
+      # Secrets lus dans le shell ou dans un fichier .env à côté de ce docker-compose.yaml.
+      # Sans ECAMPUS_JWT_SECRET (au moins 32 octets), le backend refuse de démarrer.
+      ECAMPUS_JWT_SECRET: ${ECAMPUS_JWT_SECRET:-}
+      ECAMPUS_SUPERADMIN_MAIL: ${ECAMPUS_SUPERADMIN_MAIL:-}
+      ECAMPUS_SUPERADMIN_PASSWORD: ${ECAMPUS_SUPERADMIN_PASSWORD:-}
+      # port de mailpit :  localhost
+      MAIL_HOST: host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

@@ -3,7 +3,7 @@ package be.ecampus.ecampusbackend.repository;
 import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertViolates;
 
 import be.ecampus.ecampusbackend.model.Annonce;
-import be.ecampus.ecampusbackend.model.Categorie;
+import be.ecampus.ecampusbackend.common.Categorie;
 import be.ecampus.ecampusbackend.model.Image;
 import be.ecampus.ecampusbackend.model.User;
 import jakarta.persistence.EntityManager;

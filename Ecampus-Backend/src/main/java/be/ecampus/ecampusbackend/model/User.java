@@ -3,6 +3,9 @@ package be.ecampus.ecampusbackend.model;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import be.ecampus.ecampusbackend.common.UserRole;
+import be.ecampus.ecampusbackend.common.UserStatus;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -135,7 +138,7 @@ public class User {
     }
 
     public boolean isTwoFactorEnabled() {
-        return twoFactorEnabled;
+        return this.twoFactorEnabled;
     }
 
     public void setTwoFactorEnabled(boolean twoFactorEnabled) {

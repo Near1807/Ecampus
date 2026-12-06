@@ -4,9 +4,9 @@ import static be.ecampus.ecampusbackend.repository.ConstraintAssertions.assertVi
 
 import java.util.List;
 import be.ecampus.ecampusbackend.model.Annonce;
-import be.ecampus.ecampusbackend.model.Categorie;
+import be.ecampus.ecampusbackend.common.Categorie;
 import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.ValidationStatus;
+import be.ecampus.ecampusbackend.common.ValidationStatus;
 
 import jakarta.persistence.EntityManager;
 
