@@ -1,18 +1,21 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router-dom";
+import { envoyerMessage, marquerCommeLus } from "../api/messagerie.ts";
 import { ConversationItem } from "../components/ConversationItem.tsx";
+import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { IconButton } from "../components/IconButton.tsx";
 import { Input } from "../components/Input.tsx";
 import { MessageBubble } from "../components/MessageBubble.tsx";
 import { Body, Label, Subtitle, Title } from "../components/Typography.tsx";
 import { DEV_USER_ID } from "../config/devUser.ts";
 import { useDiscussions, type ChatMessage, type Discussion } from "../hooks/useDiscussions.ts";
+import { formatMessageTime } from "../utils/date.ts";
 
 /**
  * Discussions page, administrator view: the list of discussions on one side, the open thread
  * and its input on the other.
  * The conversations and their messages are read from the back-end (/api/messagerie), for the
- * temporary DEV_USER_ID until the login exists. Sending a message is still local only.
+ * temporary DEV_USER_ID until the login exists. Sending a message saves it through the API.
  *
  * @returns The discussions page.
  */
@@ -22,32 +25,52 @@ export function Conversations() {
     // Si on arrive depuis l'administration, on ouvre directement la discussion demandée.
     const [selectedId, setSelectedId] = useState<string | null>(location.state?.conversationId ?? null);
     const [draft, setDraft] = useState("");
+    const [sending, setSending] = useState(false);
+    const [sendError, setSendError] = useState("");
 
     const selected = discussions.find((discussion) => discussion.id === selectedId);
+
+    // À chaque ouverture d'une discussion, ses messages sont marqués comme lus côté back.
+    useEffect(() => {
+        if (selectedId === null) return;
+        marquerCommeLus(selectedId, DEV_USER_ID).catch(() => {
+            // Pas grave si ça échoue : la discussion reste lisible, elle sera marquée la prochaine fois.
+        });
+    }, [selectedId]);
 
     function updateSelected(change: (discussion: Discussion) => Discussion) {
         setDiscussions(discussions.map((discussion) => (discussion.id === selectedId ? change(discussion) : discussion)));
     }
 
-    function handleSend(event: FormEvent<HTMLFormElement>) {
+    async function handleSend(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (draft.trim() === "") {
+        if (draft.trim() === "" || selectedId === null) {
             return;
         }
-        const time = new Date().toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" });
-        const newMessage: ChatMessage = {
-            id: String(Date.now()),
-            own: true,
-            author: "Vous",
-            time,
-            content: draft.trim(),
-        };
-        updateSelected((discussion) => ({
-            ...discussion,
-            lastTime: time,
-            messages: [...discussion.messages, newMessage],
-        }));
-        setDraft("");
+        setSending(true);
+        setSendError("");
+        try {
+            // Le back enregistre le message et renvoie sa version officielle (id, date).
+            const saved = await envoyerMessage(selectedId, DEV_USER_ID, draft.trim());
+            const time = formatMessageTime(saved.createdAt);
+            const newMessage: ChatMessage = {
+                id: saved.id,
+                own: true,
+                author: "Vous",
+                time,
+                content: saved.content,
+            };
+            updateSelected((discussion) => ({
+                ...discussion,
+                lastTime: time,
+                messages: [...discussion.messages, newMessage],
+            }));
+            setDraft("");
+        } catch {
+            setSendError("Le message n'a pas pu être envoyé. Réessaie plus tard.");
+        } finally {
+            setSending(false);
+        }
     }
 
     return (
@@ -105,6 +128,11 @@ export function Conversations() {
                         ))}
                     </div>
 
+                    {sendError !== "" && (
+                        <div className="px-6 md:px-12">
+                            <ErrorMessage>{sendError}</ErrorMessage>
+                        </div>
+                    )}
                     <form
                         onSubmit={handleSend}
                         className="flex items-center gap-3 border-t border-foreground/10 px-6 py-4 md:px-12"
@@ -117,7 +145,7 @@ export function Conversations() {
                                 onChange={setDraft}
                             />
                         </div>
-                        <IconButton icon="arrow_upward" label="Envoyer" variant="primary" type="submit" />
+                        <IconButton icon="arrow_upward" label="Envoyer" variant="primary" type="submit" disabled={sending} />
                     </form>
                 </main>
             ) : (

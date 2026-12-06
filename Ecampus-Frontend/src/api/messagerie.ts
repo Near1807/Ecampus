@@ -1,4 +1,4 @@
-
+import { apiFetch } from "./client";
 import { MOCK_CONVERSATIONS, MOCK_MESSAGES } from "../data/mockConversations";
 import { USE_MOCK } from "../config/mock";
 
@@ -22,7 +22,7 @@ export interface MessageDto {
 export async function fetchConversations(userId: string, signal?: AbortSignal): Promise<ConversationDto[]> {
   if (USE_MOCK) return MOCK_CONVERSATIONS.filter((c) => c.userId === userId || c.adminId === userId);
 
-  const res = await fetch(`/api/messagerie/users/${userId}/conversations`, { signal });
+  const res = await apiFetch(`/api/messagerie/users/${userId}/conversations`, { signal });
   if (!res.ok) throw new Error(`GET conversations → ${res.status}`);
   return (await res.json()) as ConversationDto[];
 }
@@ -30,7 +30,7 @@ export async function fetchConversations(userId: string, signal?: AbortSignal): 
 export async function fetchMessages(conversationId: string, signal?: AbortSignal): Promise<MessageDto[]> {
   if (USE_MOCK) return MOCK_MESSAGES.filter((m) => m.conversationId === conversationId);
 
-  const res = await fetch(`/api/messagerie/conversations/${conversationId}/messages`, { signal });
+  const res = await apiFetch(`/api/messagerie/conversations/${conversationId}/messages`, { signal });
   if (!res.ok) throw new Error(`GET messages → ${res.status}`);
   return (await res.json()) as MessageDto[];
 }
@@ -42,7 +42,7 @@ export async function fetchMessages(conversationId: string, signal?: AbortSignal
 export async function ouvrirConversation(annonceId: string, adminId: string, content: string): Promise<ConversationDto> {
   if (USE_MOCK) return ouvrirConversationMock(annonceId, adminId, content);
 
-  const res = await fetch(`/api/messagerie/annonces/${annonceId}/ouvrir`, {
+  const res = await apiFetch(`/api/messagerie/annonces/${annonceId}/ouvrir`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ adminId, content }),
@@ -68,4 +68,46 @@ function ouvrirConversationMock(annonceId: string, adminId: string, content: str
     readAt: null,
   });
   return conversation;
+}
+
+/** Envoie un message dans une discussion et renvoie le message enregistré. */
+export async function envoyerMessage(conversationId: string, auteurId: string, content: string): Promise<MessageDto> {
+  if (USE_MOCK) {
+    const message: MessageDto = {
+      id: `mock-msg-${Date.now()}`,
+      conversationId,
+      auteurId,
+      content,
+      createdAt: new Date().toISOString(),
+      readAt: null,
+    };
+    MOCK_MESSAGES.push(message);
+    return message;
+  }
+
+  const res = await apiFetch(`/api/messagerie/conversations/${conversationId}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ auteurId, content }),
+  });
+  if (!res.ok) throw new Error(`POST message → ${res.status}`);
+  return (await res.json()) as MessageDto;
+}
+
+/** Marque comme lus les messages de l'autre personne dans une discussion. */
+export async function marquerCommeLus(conversationId: string, lecteurId: string): Promise<void> {
+  if (USE_MOCK) {
+    const now = new Date().toISOString();
+    MOCK_MESSAGES.forEach((m) => {
+      if (m.conversationId === conversationId && m.auteurId !== lecteurId && m.readAt === null) m.readAt = now;
+    });
+    return;
+  }
+
+  const res = await apiFetch(`/api/messagerie/conversations/${conversationId}/lire`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lecteurId }),
+  });
+  if (!res.ok) throw new Error(`PATCH lire → ${res.status}`);
 }

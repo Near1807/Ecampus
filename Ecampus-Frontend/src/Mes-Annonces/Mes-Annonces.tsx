@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createAnnonce, deleteAnnonce, fetchMesAnnonces, updateAnnonce, type AnnonceInput } from "../api/annonces.ts";
+import type { Annonce, ValidationStatus } from "../types/annonce.ts";
 import { useLocation } from "react-router-dom";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
@@ -44,7 +46,7 @@ const MAX_IMAGE_SIZE_MB = 5;
  * Dates are YYYY-MM-DD strings, except eventDate (YYYY-MM-DDTHH:mm). Empty string means "not set".
  */
 interface MyAnnonce {
-    id: number;
+    id: string;
     categorie: Category;
     templateId: number;
     titre: string;
@@ -60,7 +62,7 @@ interface MyAnnonce {
 
 /** Content of the form: id is null while creating a new announcement. */
 interface Draft {
-    id: number | null;
+    id: string | null;
     categorie: Category;
     templateId: number;
     titre: string;
@@ -84,35 +86,40 @@ const EMPTY_DRAFT: Draft = {
     images: [],
 };
 
-/** Placeholder data, to be replaced by the API once the contract is defined. */
-const INITIAL_ANNONCES: MyAnnonce[] = [
-    {
-        id: 1,
-        categorie: "EVENEMENT",
-        templateId: 0,
-        titre: "Afterwork du cercle",
-        descriptionCourte: "Afterwork de rentrée, jeudi prochain.",
-        descriptionLongue: "Afterwork de rentrée du cercle à la Cafétéria principale, jusqu'à 23h30.",
-        status: "pending",
-        createdAt: "2026-11-16",
-        eventDate: "2026-12-04T18:00",
-        expiresAt: "2026-12-05",
-        imageUrls: [],
-    },
-    {
-        id: 2,
-        categorie: "OBJET_TROUVE",
-        templateId: 0,
-        titre: "Clé USB noire trouvée",
-        descriptionCourte: "Déposée à l'accueil du bâtiment B.",
-        descriptionLongue: "Clé USB noire trouvée dans l'auditoire 3, déposée à l'accueil du bâtiment B.",
-        status: "validated",
-        createdAt: "2026-11-10",
-        eventDate: "",
-        expiresAt: "",
-        imageUrls: [],
-    },
-];
+/** Statut du back → statut du badge. */
+const BADGE_STATUS: Record<ValidationStatus, Status> = {
+    EN_ATTENTE: "pending",
+    VALIDE: "validated",
+    DECLINE: "declined",
+};
+
+/**
+ * @param iso - Une date complète ISO (UTC), ou null.
+ * @returns La date en heure locale au format YYYY-MM-DDTHH:mm (celui des champs du formulaire), ou "".
+ */
+function toLocalInput(iso: string | null | undefined): string {
+    if (!iso) return "";
+    const date = new Date(iso);
+    // toISOString donne l'heure UTC : on la décale du fuseau horaire pour retrouver l'heure locale.
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Convertit une annonce du back au format de la page. */
+function fromApi(annonce: Annonce): MyAnnonce {
+    return {
+        id: annonce.id,
+        categorie: annonce.categorie as Category, // une annonce d'étudiant n'est jamais JOURNAL
+        templateId: annonce.templateId,
+        titre: annonce.titre,
+        descriptionCourte: annonce.descriptionCourte ?? "",
+        descriptionLongue: annonce.descriptionLongue,
+        status: BADGE_STATUS[annonce.validationStatus],
+        createdAt: toLocalInput(annonce.createdAt).slice(0, 10),
+        eventDate: toLocalInput(annonce.eventDate),
+        expiresAt: toLocalInput(annonce.expiresAt).slice(0, 10),
+        imageUrls: [], // pas encore d'images côté back
+    };
+}
 
 /** @returns Today's date as a YYYY-MM-DD string. */
 function today(): string {
@@ -139,14 +146,32 @@ function formatDateTime(dateTime: string): string {
  * My announcements page: the announcements of the current user, with a form to create or edit one.
  * The form only contains what the user decides; the author, the creation date, the moderation fields
  * and the priority are filled by the back-end.
- * Starting point: data is local and nothing is sent to the back-end yet.
+ * The list is loaded, created, edited and deleted through the API.
  *
  * @returns The list view, or the form view while an announcement is being written.
  */
 export function MesAnnonces() {
-    const [annonces, setAnnonces] = useState(INITIAL_ANNONCES);
+    const [annonces, setAnnonces] = useState<MyAnnonce[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
+
+    // Au premier affichage : charge mes annonces depuis l'API (ou le mock).
+    useEffect(() => {
+        const ctrl = new AbortController();
+        fetchMesAnnonces(ctrl.signal)
+            .then((data) => setAnnonces(data.map(fromApi)))
+            .catch((e: unknown) => {
+                if (!ctrl.signal.aborted) setLoadError(e instanceof Error ? e.message : "Erreur inconnue");
+            })
+            .finally(() => {
+                if (!ctrl.signal.aborted) setLoading(false);
+            });
+        return () => ctrl.abort();
+    }, []);
     const [draft, setDraft] = useState<Draft | null>(null);
     const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
     const location = useLocation();
     // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
     // On ouvre le formulaire une seule fois par clé (sinon il se rouvrirait après « Annuler »).
@@ -177,13 +202,19 @@ export function MesAnnonces() {
         });
     }
 
-    function handleDelete(annonce: MyAnnonce) {
+    async function handleDelete(annonce: MyAnnonce) {
         if (!window.confirm(`Supprimer l'annonce « ${annonce.titre} » ? Cette action est définitive.`)) {
             return;
         }
-        // Free the browser memory used by its pictures (local previews until the upload exists).
-        annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
-        setAnnonces(annonces.filter((a) => a.id !== annonce.id));
+        setDeleteError("");
+        try {
+            await deleteAnnonce(annonce.id);
+            // Libère la mémoire des aperçus d'images (locaux tant que l'upload n'existe pas).
+            annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
+            setAnnonces((current) => current.filter((a) => a.id !== annonce.id));
+        } catch {
+            setDeleteError(`L'annonce « ${annonce.titre} » n'a pas pu être supprimée. Réessaie plus tard.`);
+        }
     }
 
     function cancel() {
@@ -202,7 +233,7 @@ export function MesAnnonces() {
         setDraft({ ...draft, ...change });
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (draft === null) {
             return;
@@ -217,42 +248,41 @@ export function MesAnnonces() {
             setError("La date d'expiration doit être après aujourd'hui.");
             return;
         }
-        const content = {
+        const input: AnnonceInput = {
             categorie: draft.categorie,
             templateId: draft.templateId,
             titre: draft.titre.trim(),
-            descriptionCourte: draft.descriptionCourte.trim(),
+            descriptionCourte: draft.descriptionCourte.trim() || null,
             descriptionLongue: draft.descriptionLongue.trim(),
-            eventDate: draft.eventDate,
-            expiresAt: draft.expiresAt,
+            // Le champ est en heure locale : new Date() le lit comme tel, toISOString() le passe en UTC.
+            eventDate: draft.eventDate !== "" ? new Date(draft.eventDate).toISOString() : null,
+            // L'annonce expire à la fin de la journée choisie.
+            expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
         };
-        // The previews stay valid after saving: they are the only copy of the pictures until the upload exists.
+        // Les aperçus restent valides : ce sont les seules copies des images tant que l'upload n'existe pas.
         const newImageUrls = draft.images.map((image) => image.previewUrl);
-        if (draft.id === null) {
-            const created: MyAnnonce = {
-                id: Date.now(),
-                ...content,
-                status: "pending",
-                createdAt: today(),
-                imageUrls: newImageUrls,
-            };
-            setAnnonces([created, ...annonces]);
-        } else {
-            setAnnonces(
-                annonces.map((annonce) =>
-                    annonce.id === draft.id
-                        ? {
-                              ...annonce,
-                              ...content,
-                              imageUrls: [...annonce.imageUrls, ...newImageUrls],
-                              status: "pending",
-                          }
-                        : annonce,
-                ),
-            );
-        }
+        setSaving(true);
         setError("");
-        setDraft(null);
+        try {
+            if (draft.id === null) {
+                const created = await createAnnonce(input);
+                setAnnonces([{ ...fromApi(created), imageUrls: newImageUrls }, ...annonces]);
+            } else {
+                const updated = await updateAnnonce(draft.id, input);
+                setAnnonces(
+                    annonces.map((annonce) =>
+                        annonce.id === draft.id
+                            ? { ...fromApi(updated), imageUrls: [...annonce.imageUrls, ...newImageUrls] }
+                            : annonce,
+                    ),
+                );
+            }
+            setDraft(null);
+        } catch {
+            setError("L'annonce n'a pas pu être enregistrée. Réessaie plus tard.");
+        } finally {
+            setSaving(false);
+        }
     }
 
     if (draft !== null) {
@@ -345,8 +375,8 @@ export function MesAnnonces() {
                     {error !== "" && <ErrorMessage>{error}</ErrorMessage>}
 
                     <div className="flex flex-wrap gap-3">
-                        <Button type="submit" icon="check">
-                            Enregistrer
+                        <Button type="submit" icon="check" disabled={saving}>
+                            {saving ? "Enregistrement…" : "Enregistrer"}
                         </Button>
                         <Button variant="secondary" onClick={cancel}>
                             Annuler
@@ -366,7 +396,13 @@ export function MesAnnonces() {
                 </Button>
             </div>
 
-            {annonces.length === 0 ? (
+            {deleteError !== "" && <ErrorMessage>{deleteError}</ErrorMessage>}
+
+            {loading ? (
+                <Body color="muted">Chargement de tes annonces…</Body>
+            ) : loadError !== "" ? (
+                <ErrorMessage>Impossible de charger tes annonces ({loadError}).</ErrorMessage>
+            ) : annonces.length === 0 ? (
                 <Body color="muted">Tu n'as pas encore d'annonce.</Body>
             ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
