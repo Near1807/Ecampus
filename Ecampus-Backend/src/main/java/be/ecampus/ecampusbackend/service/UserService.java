@@ -18,8 +18,8 @@ import be.ecampus.ecampusbackend.dto.UserDtos.UpdateProfileRequest;
 import be.ecampus.ecampusbackend.dto.UserDtos.UserResponse;
 import be.ecampus.ecampusbackend.exception.ApiException;
 import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.UserRole;
-import be.ecampus.ecampusbackend.model.UserStatus;
+import be.ecampus.ecampusbackend.common.UserRole;
+import be.ecampus.ecampusbackend.common.UserStatus;
 import be.ecampus.ecampusbackend.repository.UserRepository;
 
 /**

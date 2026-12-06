@@ -34,6 +34,28 @@ public class MessagerieService {
         this.userRepository = userRepository;
     }
 
+    /** Accès à une conversation : ses deux participants, ou un ADMIN/SUPERADMIN. 404 si elle n'existe pas. */
+    @Transactional(readOnly = true)
+    public void verifierAccesConversation(UUID conversationId, User user) {
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> ApiException.notFound("Conversation introuvable"));
+        boolean participant = user.getId().equals(conversation.getUserId())
+                || user.getId().equals(conversation.getAdminId());
+        if (!participant && !user.isAdmin()) {
+            throw ApiException.forbidden("Accès refusé");
+        }
+    }
+
+    /** Accès aux messages d'une annonce : son auteur, ou un ADMIN/SUPERADMIN. 404 si elle n'existe pas. */
+    @Transactional(readOnly = true)
+    public void verifierAccesAnnonce(UUID annonceId, User user) {
+        Annonce annonce = annonceRepository.findById(annonceId)
+                .orElseThrow(() -> ApiException.notFound("Annonce introuvable"));
+        if (!user.getId().equals(annonce.getAuteurId()) && !user.isAdmin()) {
+            throw ApiException.forbidden("Accès refusé");
+        }
+    }
+
     @Transactional
     public Conversation ouvrirConversationPourAnnonce(UUID annonceId, UUID adminId, String premierMessage) {
         if (premierMessage == null || premierMessage.isBlank()) {

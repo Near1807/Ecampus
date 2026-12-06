@@ -1,0 +1,69 @@
+# Revue automatique des PR par Gemini : un commentaire avec un résumé pour le
+# reviewer et les points d'attention (sécurité, N+1, bugs, tests manquants).
+#
+# Ce workflow ne bloque jamais un merge : il ne doit PAS être ajouté aux checks
+# obligatoires de main. La relecture humaine reste obligatoire.
+#
+# Réglages (admin du dépôt) : Settings → Secrets and variables → Actions
+#   - secret   GEMINI_API_KEY : clé gratuite créée sur Google AI Studio
+#   - variable GEMINI_MODEL   : un modèle « Flash » avec un quota gratuit
+# Consignes données à Gemini : .github/ai-review/prompt.md
+name: Revue IA
+
+on:
+  pull_request:
+    branches: [main]
+    # Si le quota gratuit est souvent dépassé, retirer « synchronize » :
+    # la revue n'aura lieu qu'à l'ouverture (relançable avec « Re-run jobs »).
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Revue IA (Gemini)
+    # Pas de revue sur les brouillons, ni sur les PR Dependabot (elles n'ont pas
+    # accès aux secrets du dépôt).
+    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Le diff est une donnée non fiable (il peut contenir du texte qui tente de
+    # manipuler l'IA). Le jeton ne peut donc que lire le code et commenter.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      # Sur une PR, GitHub récupère un commit de merge (PR fusionnée dans main).
+      # Avec ses deux parents, HEAD^1..HEAD donne exactement les changements de
+      # la PR par rapport au main actuel.
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+
+      # package-lock.json est exclu : énorme et sans intérêt pour une relecture.
+      - name: Extraire le diff de la PR
+        run: git diff HEAD^1 HEAD -- . ':!*package-lock.json' > diff.txt
+
+      # Titre et description passent par des variables d'environnement, jamais
+      # directement dans une commande shell.
+      - name: Demander une revue à Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/ai-review/review.py diff.txt review.md
+
+      # Un seul commentaire par PR, mis à jour à chaque push (--edit-last
+      # modifie le dernier commentaire de github-actions[bot] sur la PR).
+      - name: Publier ou mettre à jour le commentaire
+        if: hashFiles('review.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file review.md --edit-last --create-if-none

@@ -8,7 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.ValidationStatus;
+import be.ecampus.ecampusbackend.common.ValidationStatus;
 import be.ecampus.ecampusbackend.service.UserService;
 
 

@@ -7,7 +7,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-import be.ecampus.ecampusbackend.model.UserRole;
+import be.ecampus.ecampusbackend.common.UserRole;
 import be.ecampus.ecampusbackend.repository.UserRepository;
 import be.ecampus.ecampusbackend.service.UserService;
 

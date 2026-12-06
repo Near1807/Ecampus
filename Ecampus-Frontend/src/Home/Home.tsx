@@ -1,12 +1,11 @@
-import { useMemo } from 'react'
-import { matchesSearch } from '../utils/search'
-import { useSearchQuery } from '../hooks/useSearchQuery'
+import { useState } from 'react'
+import { AnnonceModal } from '../components/detail/AnnonceModal'
 import { useAnnonces } from '../hooks/useAnnonces'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { BoardPage } from '../pages/BoardPage'
 import { MobileBoardPage } from '../pages/MobileBoardPage'
 import { CREAM, DEFAULT_ACCENT, MONO } from '../theme/tokens'
-import "./Board.css";
+import type { Annonce } from '../types/annonce'
 
 /** Couleur d'accent et inclinaison des annonces (réglages du thème). */
 const ACCENT = DEFAULT_ACCENT
@@ -22,21 +21,31 @@ function Message({ children }: { children: string }) {
   )
 }
 
-export default function Home() {
+export default function App() {
   const isMobile = useIsMobile(640)
   const { annonces, loading, error } = useAnnonces()
-  const { query } = useSearchQuery()
-  const visibles = useMemo(() => annonces.filter((a) => matchesSearch(a, query)), [annonces, query])
+  // Annonce ouverte en grand, avec la position de sa carte (pour l'animation d'agrandissement).
+  const [selected, setSelected] = useState<{ annonce: Annonce; rect: DOMRect } | null>(null)
+  const open = (annonce: Annonce, rect: DOMRect) => setSelected({ annonce, rect })
 
   if (loading) return <Message>Chargement du tableau…</Message>
   if (error) return <Message>{`Impossible de charger les annonces (${error})`}</Message>
-  if (annonces.length === 0) return <Message>Aucune annonce pour le moment</Message>
-  // Sur mobile, on garde la page (et donc l'en-tête avec la recherche) : sinon impossible d'effacer la recherche.
-  if (visibles.length === 0 && !isMobile) return <Message>{`Aucune annonce ne correspond à « ${query} »`}</Message>
 
-  return isMobile ? (
-    <MobileBoardPage annonces={visibles} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} />
-  ) : (
-    <BoardPage annonces={visibles} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} />
+  return (
+    <>
+      {isMobile ? (
+        <MobileBoardPage annonces={annonces} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} onOpen={open} />
+      ) : (
+        <BoardPage annonces={annonces} accent={ACCENT} tilt={TILT} seed={LAYOUT_SEED} onOpen={open} />
+      )}
+      {selected && (
+        <AnnonceModal
+          annonce={selected.annonce}
+          accent={ACCENT}
+          originRect={selected.rect}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </>
   )
 }

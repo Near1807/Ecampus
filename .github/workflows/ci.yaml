@@ -48,6 +48,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write # pour publier le rapport de tests (annotations dans la PR)
     defaults:
       run:
         working-directory: Ecampus-Backend
@@ -89,8 +92,23 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$f"
           done
 
+      # Le backend refuse de démarrer sans secret JWT : on en génère un, propre à ce run.
+      - name: Générer un secret JWT de test
+        run: echo "ECAMPUS_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')" >> "$GITHUB_ENV"
+
       - name: Compiler et lancer les tests
         run: ./mvnw -B verify
+
+      # Affiche chaque test en échec dans la PR (onglet « Files changed »),
+      # sur la ligne fautive, avec son message d'erreur. Tourne aussi quand
+      # les tests échouent : c'est justement là qu'il sert.
+      # Chemin depuis la racine : working-directory ne s'applique pas à « uses ».
+      - name: Publier le rapport de tests
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: 'Ecampus-Backend/target/surefire-reports/TEST-*.xml'
+          check_name: Rapport de tests backend
 
       - name: Garder les rapports de tests en cas d'échec
         if: failure()

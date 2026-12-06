@@ -10,8 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import be.ecampus.ecampusbackend.model.User;
-import be.ecampus.ecampusbackend.model.UserRole;
-import be.ecampus.ecampusbackend.model.UserStatus;
+import be.ecampus.ecampusbackend.common.UserRole;
+import be.ecampus.ecampusbackend.common.UserStatus;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
 
