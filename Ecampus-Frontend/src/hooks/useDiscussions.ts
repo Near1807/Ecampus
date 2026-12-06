@@ -10,6 +10,11 @@ export interface ChatMessage {
   author: string
   time: string
   content: string
+  /**
+   * true si le message a été lu (readAt rempli côté back).
+   * Pour mes messages : l'autre personne l'a vu. Pour les siens : je l'ai lu.
+   */
+  seen: boolean
 }
 
 /** A discussion between the administrator and the author of an announcement, ready to display. */
@@ -31,6 +36,7 @@ function toDiscussion(conv: ConversationDto, messages: MessageDto[], myId: strin
     author: m.auteurId === myId ? 'Vous' : other,
     time: formatMessageTime(m.createdAt),
     content: m.content,
+    seen: m.readAt !== null,
   }))
   return {
     id: conv.id,

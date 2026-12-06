@@ -61,7 +61,7 @@ class MessagerieServiceTest {
     }
 
     @Test
-    void ouvrirConversation_Succes_AssigneModerateurEtCreeMessage() {
+    void ouvrirConversation_Succes_CreeMessageSansModererLAnnonce() {
         when(annonceRepository.findById(annonceId)).thenReturn(Optional.of(annonce));
         when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
         when(conversationRepository.findByUserIdAndAdminId(auteurId, adminId)).thenReturn(Optional.empty());
@@ -79,9 +79,11 @@ class MessagerieServiceTest {
         );
 
         assertNotNull(resultat);
-        assertEquals(adminId, annonce.getModerateurId());
-        assertNotNull(annonce.getModeratedAt());
-        verify(annonceRepository).save(annonce);
+        // Demander des modifications n'est pas modérer : l'annonce reste « En attente »
+        // (la base refuse un modérateur sur une annonce EN_ATTENTE).
+        assertNull(annonce.getModerateurId());
+        assertNull(annonce.getModeratedAt());
+        verify(annonceRepository, never()).save(any(Annonce.class));
         verify(messageRepository).save(any(Message.class));
     }
 

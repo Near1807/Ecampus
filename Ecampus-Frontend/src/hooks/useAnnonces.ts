@@ -22,5 +22,5 @@ export function useAnnonces() {
     return () => ctrl.abort()
   }, [])
 
-  return { annonces, loading, error }
+  return { annonces, setAnnonces, loading, error }
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { TOKEN_KEY } from "../api/client";
+import { getToken, logout } from "../api/auth";
 import { fetchMe } from "../api/users";
 import { USE_MOCK } from "../config/mock";
 import type { CurrentUser } from "../types/user";
@@ -17,7 +17,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   // Rien à charger s'il n'y a pas de token (sauf en mock, où l'utilisateur de dev est toujours là).
-  const [loading, setLoading] = useState(USE_MOCK || localStorage.getItem(TOKEN_KEY) !== null);
+  const [loading, setLoading] = useState(USE_MOCK || getToken() !== null);
 
   // Au démarrage (une seule fois) : demande au back qui est connecté.
   useEffect(() => {
@@ -27,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((me) => setUser(me))
       .catch(() => {
         // Token expiré ou invalide : on l'oublie, personne n'est connecté.
-        if (!ctrl.signal.aborted) localStorage.removeItem(TOKEN_KEY);
+        if (!ctrl.signal.aborted) logout();
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false);

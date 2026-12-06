@@ -50,6 +50,7 @@ import be.ecampus.ecampusbackend.model.User;
 import be.ecampus.ecampusbackend.security.JwtService;
 import be.ecampus.ecampusbackend.service.AuthService;
 import be.ecampus.ecampusbackend.service.MessagerieService;
+import be.ecampus.ecampusbackend.service.AnnonceService;
 import be.ecampus.ecampusbackend.service.UserService;
 
 /**
@@ -57,7 +58,7 @@ import be.ecampus.ecampusbackend.service.UserService;
  * Les jetons sont envoyés dans l'en-tête Authorization (et non avec le helper jwt() de
  * spring-security-test, qui contournerait le décodeur et le convertisseur testés ici).
  */
-@WebMvcTest({UserController.class, AuthController.class, MessagerieController.class})
+@WebMvcTest({UserController.class, AuthController.class, MessagerieController.class, AnnonceController.class})
 @Import({SecurityConfig.class, JwtService.class})
 @TestPropertySource(properties = "ecampus.jwt.secret=" + AuthSecurityTest.SECRET)
 class AuthSecurityTest {
@@ -82,6 +83,9 @@ class AuthSecurityTest {
 
     @MockitoBean
     private MessagerieService messagerieService;
+
+    @MockitoBean
+    private AnnonceService annonceService;
 
     @MockitoBean
     private UserDetailsService userDetailsService;
@@ -254,5 +258,25 @@ class AuthSecurityTest {
                 .andExpect(jsonPath("$.accessToken").value("access-token"));
 
         verify(authService).verify(eq(new VerifyRequest("abc", "123456")));
+    }
+
+    // ------------------------------------------------------------------ annonces
+
+    @Test
+    void regularUserCannotListAllAnnonces() throws Exception {
+        mockMvc.perform(get("/api/annonces")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(jwtService.createAccessToken(user(UserRole.USER)))))
+                .andExpect(status().isForbidden());
+
+        verify(annonceService, never()).getAllAnnonces();
+    }
+
+    @Test
+    void adminCanListAllAnnonces() throws Exception {
+        when(annonceService.getAllAnnonces()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/annonces")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(jwtService.createAccessToken(user(UserRole.ADMIN)))))
+                .andExpect(status().isOk());
     }
 }

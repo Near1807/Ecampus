@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createAnnonce, deleteAnnonce, fetchMesAnnonces, updateAnnonce, type AnnonceInput } from "../api/annonces.ts";
-import type { Annonce, ValidationStatus } from "../types/annonce.ts";
+import { fetchTemplates } from "../api/templates.ts";
+import { hasCard } from "../components/cards/registry.ts";
+import type { Annonce, NiveauPriorite, ValidationStatus } from "../types/annonce.ts";
+import { PRIORITY_NAMES } from "../config/categories.ts";
 import { useLocation } from "react-router-dom";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
@@ -31,8 +34,11 @@ const CATEGORIES: { value: Category; label: string }[] = [
     { value: "ANNONCE_ADMINISTRATION", label: "Annonce de l'administration" },
 ];
 
-/** Active templates (annonces.template_id). To be loaded from the API. The value is the id as text. */
-const TEMPLATES: { value: string; label: string }[] = [{ value: "0", label: "Standard" }];
+/** One choice of the template menu. The value is the id as text. */
+type TemplateOption = { value: string; label: string };
+
+/** Used until the API answers, or if it fails: STANDARD is always active (CHECK in the database). */
+const STANDARD_ONLY: TemplateOption[] = [{ value: "0", label: "Standard" }];
 
 /** Maximum length of annonces.titre (VARCHAR(255)). */
 const TITLE_MAX_LENGTH = 255;
@@ -53,6 +59,8 @@ interface MyAnnonce {
     descriptionCourte: string;
     descriptionLongue: string;
     status: Status;
+    /** Importance choisie par l'admin à la validation (lecture seule pour l'auteur). */
+    niveauPriorite: NiveauPriorite;
     createdAt: string;
     eventDate: string;
     expiresAt: string;
@@ -114,6 +122,7 @@ function fromApi(annonce: Annonce): MyAnnonce {
         descriptionCourte: annonce.descriptionCourte ?? "",
         descriptionLongue: annonce.descriptionLongue,
         status: BADGE_STATUS[annonce.validationStatus],
+        niveauPriorite: annonce.niveauPriorite,
         createdAt: toLocalInput(annonce.createdAt).slice(0, 10),
         eventDate: toLocalInput(annonce.eventDate),
         expiresAt: toLocalInput(annonce.expiresAt).slice(0, 10),
@@ -124,6 +133,27 @@ function fromApi(annonce: Annonce): MyAnnonce {
 /** @returns Today's date as a YYYY-MM-DD string. */
 function today(): string {
     return new Date().toISOString().slice(0, 10);
+}
+
+/** Durée d'affichage par défaut et maximale (mêmes règles que le back : 7 jours, un an). */
+const DEFAULT_EXPIRATION_DAYS = 7;
+const MAX_EXPIRATION_DAYS = 365;
+
+/**
+ * @param days - Number of days to add to today (0 = today).
+ * @returns That local date as a YYYY-MM-DD string (the format of the date field).
+ */
+function inDays(days: number): string {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** @returns An empty form for a new announcement, which expires in one week by default. */
+function newDraft(): Draft {
+    return { ...EMPTY_DRAFT, expiresAt: inDays(DEFAULT_EXPIRATION_DAYS) };
 }
 
 /**
@@ -155,6 +185,23 @@ export function MesAnnonces() {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
 
+    // Choix du menu « Modèle d'affichage » : templates actifs en base ET dessinables par le front.
+    const [templateOptions, setTemplateOptions] = useState<TemplateOption[]>(STANDARD_ONLY);
+    useEffect(() => {
+        const ctrl = new AbortController();
+        fetchTemplates(ctrl.signal)
+            .then((templates) => {
+                const options = templates
+                    .filter((t) => hasCard(t.code))
+                    .map((t) => ({ value: String(t.id), label: t.nom }));
+                if (options.length > 0) setTemplateOptions(options);
+            })
+            .catch(() => {
+                // Pas grave : on garde « Standard », toujours disponible.
+            });
+        return () => ctrl.abort();
+    }, []);
+
     // Au premier affichage : charge mes annonces depuis l'API (ou le mock).
     useEffect(() => {
         const ctrl = new AbortController();
@@ -179,12 +226,12 @@ export function MesAnnonces() {
     if (location.state?.nouvelle && location.key !== handledKey) {
         setHandledKey(location.key);
         setError("");
-        setDraft((current) => current ?? EMPTY_DRAFT);
+        setDraft((current) => current ?? newDraft());
     }
 
     function startNew() {
         setError("");
-        setDraft(EMPTY_DRAFT);
+        setDraft(newDraft());
     }
 
     function startEdit(annonce: MyAnnonce) {
@@ -246,6 +293,10 @@ export function MesAnnonces() {
         }
         if (draft.expiresAt !== "" && draft.expiresAt <= today()) {
             setError("La date d'expiration doit être après aujourd'hui.");
+            return;
+        }
+        if (draft.expiresAt > inDays(MAX_EXPIRATION_DAYS)) {
+            setError("Une annonce peut rester affichée au maximum un an.");
             return;
         }
         const input: AnnonceInput = {
@@ -310,7 +361,16 @@ export function MesAnnonces() {
                         <Select
                             label="Modèle d'affichage"
                             value={String(draft.templateId)}
-                            options={TEMPLATES}
+                            options={
+                                // Annonce existante dont le template a été désactivé : on le signale
+                                // au lieu d'afficher un autre choix (le back refuserait l'enregistrement).
+                                templateOptions.some((o) => o.value === String(draft.templateId))
+                                    ? templateOptions
+                                    : [
+                                          { value: String(draft.templateId), label: "Modèle désactivé : choisis-en un autre" },
+                                          ...templateOptions,
+                                      ]
+                            }
                             onChange={(templateId) => updateDraft({ templateId: Number(templateId) })}
                         />
                     </div>
@@ -352,10 +412,12 @@ export function MesAnnonces() {
                         />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label color="muted">Date d'expiration (facultative)</Label>
+                        <Label color="muted">Date d'expiration (1 an maximum, une semaine si vide)</Label>
                         <Input
                             label="Date d'expiration"
                             type="date"
+                            min={inDays(1)}
+                            max={inDays(MAX_EXPIRATION_DAYS)}
                             value={draft.expiresAt}
                             onChange={(expiresAt) => updateDraft({ expiresAt })}
                         />
@@ -424,6 +486,10 @@ export function MesAnnonces() {
                             <Subtitle>{annonce.titre}</Subtitle>
                             {annonce.descriptionCourte !== "" && <Body color="muted">{annonce.descriptionCourte}</Body>}
                             {annonce.eventDate !== "" && <Small>Événement : {formatDateTime(annonce.eventDate)}</Small>}
+                            {annonce.status === "validated" && (
+                                // Choisie par l'admin qui a validé l'annonce.
+                                <Small color="muted">Importance : {PRIORITY_NAMES[annonce.niveauPriorite]}</Small>
+                            )}
                             <div className="flex items-center justify-between gap-3">
                                 <Small color="muted">
                                     Créée le {formatDate(annonce.createdAt)}

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, type Location } from "react-router-dom";
 import { login, verify2fa } from "../api/auth.ts";
+import { fetchMe } from "../api/users.ts";
+import { useAuth } from "../auth/AuthContext.tsx";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
@@ -20,6 +22,9 @@ import { Label, Small, Title } from "../components/Typography.tsx";
  */
 export function Login() {
     const navigate = useNavigate();
+    const { setUser } = useAuth();
+    // Page protégée d'où l'on vient (envoyée par RequireAuth), sinon undefined.
+    const from = (useLocation().state as { from?: Location } | null)?.from;
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [code, setCode] = useState("");
@@ -44,7 +49,11 @@ export function Login() {
                 setChallengeToken(response.challengeToken);
                 setPassword("");
             } else {
-                navigate("/", { replace: true });
+                // Prévient le reste de l'app (TopBar, routes protégées) de qui vient de se connecter.
+                setUser(await fetchMe());
+                // Retour à la page demandée (avec son state, ex. { nouvelle: true } du bouton Publier), sinon au tableau.
+                if (from) navigate(from.pathname + from.search, { replace: true, state: from.state });
+                else navigate("/", { replace: true });
             }
         } catch (error) {
             setErrorMessage(error instanceof Error ? error.message : "Erreur inconnue");

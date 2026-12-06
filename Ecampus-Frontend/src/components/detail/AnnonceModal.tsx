@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CATEGORY_LABELS, PRIORITY_LABELS } from '../../config/categories'
 import { ANTON, CREAM, FRAUNCES, MONO } from '../../theme/tokens'
@@ -17,6 +17,8 @@ interface AnnonceModalProps {
   /** Position de la carte cliquée : la fiche s'agrandit depuis cet endroit. */
   originRect: DOMRect | null
   onClose: () => void
+  /** Optionnel : contenu ajouté en bas de la fiche (ex. outils de modération pour un admin). */
+  actions?: ReactNode
 }
 
 /* Couleurs de la partie « papier » de la fiche */
@@ -71,7 +73,7 @@ const button = {
 } as const
 
 /** Fiche détaillée d'une annonce : s'agrandit depuis la carte cliquée avec toutes les informations. */
-export function AnnonceModal({ annonce, accent, originRect, onClose }: AnnonceModalProps) {
+export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: AnnonceModalProps) {
   const d = annonce.details ?? {}
   const tone = heroTone(templateCodeOf(annonce), accent)
 
@@ -348,6 +350,8 @@ export function AnnonceModal({ annonce, accent, originRect, onClose }: AnnonceMo
             {meta.length > 0 && (
               <p style={{ margin: 0, fontFamily: MONO, fontSize: 11.5, lineHeight: 1.6, color: MUTED }}>{meta.join(' · ')}</p>
             )}
+
+            {actions}
           </div>
         </div>
 
