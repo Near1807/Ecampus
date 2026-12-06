@@ -217,9 +217,12 @@ export function Administration() {
                                             Voir la discussion
                                         </Button>
                                     ) : (
-                                        <Button size="sm" variant="ghost" icon="chat" onClick={() => openRequest(annonce.id)}>
-                                            Demander des modifications
-                                        </Button>
+                                        // Le back refuse qu'un admin modère sa propre annonce : on cache le bouton.
+                                        annonce.auteurId !== user?.id && (
+                                            <Button size="sm" variant="ghost" icon="chat" onClick={() => openRequest(annonce.id)}>
+                                                Demander des modifications
+                                            </Button>
+                                        )
                                     )}
                                 </div>
                             )}

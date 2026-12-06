@@ -50,11 +50,14 @@ export function useDiscussions() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notAuthenticated, setNotAuthenticated] = useState(false)
+  // Id de l'utilisateur connecté : nécessaire pour envoyer un message ou marquer comme lu.
+  const [meId, setMeId] = useState<string | null>(null)
 
   useEffect(() => {
     const ctrl = new AbortController()
     fetchMe(ctrl.signal)
       .then(async (me) => {
+        if (!ctrl.signal.aborted) setMeId(me.id)
         const convs = await fetchConversations(me.id, ctrl.signal)
         // Les messages de chaque conversation, tous en parallèle (pour l'aperçu dans la liste).
         return Promise.all(convs.map(async (c) => toDiscussion(c, await fetchMessages(c.id, ctrl.signal), me.id)))
@@ -73,5 +76,5 @@ export function useDiscussions() {
     return () => ctrl.abort()
   }, [])
 
-  return { discussions, setDiscussions, loading, error, notAuthenticated }
+  return { discussions, setDiscussions, loading, error, notAuthenticated, meId }
 }
