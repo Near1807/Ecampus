@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import be.ecampus.ecampusbackend.model.User;
+import be.ecampus.ecampusbackend.common.NiveauPriorite;
 import be.ecampus.ecampusbackend.common.ValidationStatus;
 import be.ecampus.ecampusbackend.service.UserService;
 
@@ -27,14 +28,17 @@ public class AnnonceController {
         this.userService = userService;
     }
 
+    /** Toutes les annonces, tous statuts confondus (en attente, refusées...) : réservé aux admins. */
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public List<Annonce> getAllAnnonces() {
         return annonceService.getAllAnnonces();
     }
 
+    /** Une annonce validée est lisible par tous ; sinon seuls son auteur et les admins la voient. */
     @GetMapping("/{id}")
-    public Annonce getAnnonceById(@PathVariable UUID id) {
-        return annonceService.getAnnonceById(id);
+    public Annonce getAnnonceById(@PathVariable UUID id, Authentication authentication) {
+        return annonceService.getAnnonceVisible(id, authentication);
     }
 
     @PostMapping
@@ -53,6 +57,21 @@ public class AnnonceController {
         return annonceService.updateAnnonce(id, annonce, authentication);
     }
 
+    /** Corps de POST /{id}/supprimer : la raison envoyée à l'auteur. */
+    public record SupprimerRequest(String motif) {
+    }
+
+    /** Suppression par un admin, avec un motif obligatoire envoyé à l'auteur dans la messagerie. */
+    @PostMapping("/{id}/supprimer")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimerParAdmin(
+            @PathVariable UUID id,
+            @RequestBody SupprimerRequest request,
+            Authentication authentication) {
+        annonceService.supprimerParAdmin(id, request.motif(), authentication);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAnnonce(
@@ -66,13 +85,18 @@ public class AnnonceController {
         return annonceService.getAllValideAnnonces();
     }
 
+    /** Corps de PATCH /{id}/valider : l'importance choisie par l'admin. */
+    public record ValiderRequest(NiveauPriorite niveauPriorite) {
+    }
+
     @PatchMapping("/{id}/valider")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public Annonce validerAnnonce(
             @PathVariable UUID id,
+            @RequestBody ValiderRequest request,
             Authentication authentication) {
 
-        return annonceService.validerAnnonce(id, authentication);
+        return annonceService.validerAnnonce(id, request.niveauPriorite(), authentication);
     }
 
     @PatchMapping("/{id}/decliner")

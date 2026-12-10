@@ -76,10 +76,8 @@ public class MessagerieService {
             throw ApiException.badRequest("Un administrateur ne peut pas modérer sa propre annonce");
         }
 
-        annonce.setModerateurId(adminId);
-        annonce.setModeratedAt(Instant.now());
-        annonceRepository.save(annonce);
-
+        // On ne touche pas à moderateur_id / moderated_at : ils ne sont remplis qu'au moment de
+        // valider ou refuser (AnnonceService). Les remplir ici violerait chk_annonces_moderation_coherence.
         Conversation conversation = conversationRepository
                 .findByUserIdAndAdminId(annonce.getAuteurId(), adminId)
                 .orElseGet(() -> conversationRepository.save(

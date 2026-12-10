@@ -13,6 +13,8 @@ interface ConversationItemProps
     time: string;
     /** Moderation status, shown as a dot. Optional: conversations have no status in the back-end yet. */
     status?: Status;
+    /** Number of messages not read yet, shown as a badge. 0 or absent = no badge. */
+    unread?: number;
     /** True for the discussion currently open. Defaults to false. */
     selected?: boolean;
 }
@@ -34,6 +36,7 @@ export function ConversationItem({
     preview,
     time,
     status,
+    unread = 0,
     selected = false,
     ...rest
 }: ConversationItemProps) {
@@ -45,9 +48,19 @@ export function ConversationItem({
             {...rest}
         >
             <span className="flex w-full items-center justify-between gap-2">
-                <span className="truncate font-serif text-[16px] font-medium">{subject}</span>
+                <span className={"truncate font-serif text-[16px] " + (unread > 0 ? "font-bold" : "font-medium")}>
+                    {subject}
+                </span>
                 <span className="flex shrink-0 items-center gap-2">
                     <span className="font-mono text-[13px] text-foreground/40">{time}</span>
+                    {unread > 0 && (
+                        <span
+                            aria-label={`${unread} message${unread > 1 ? "s" : ""} non lu${unread > 1 ? "s" : ""}`}
+                            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-mono text-[11px] font-semibold text-foreground"
+                        >
+                            {unread}
+                        </span>
+                    )}
                     {status && <StatusBadge status={status} showLabel={false} />}
                 </span>
             </span>

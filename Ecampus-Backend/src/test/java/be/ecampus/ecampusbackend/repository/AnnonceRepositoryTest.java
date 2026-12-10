@@ -15,10 +15,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
@@ -50,6 +52,36 @@ public class AnnonceRepositoryTest {
                         "Test content"
                 )
         );
+    }
+
+    /** Annonce validée par moderator, avec la date d'expiration donnée (null = aucune). */
+    private Annonce createValidated(UUID authorId, UUID moderatorId, String title, Instant expiresAt) {
+        Annonce annonce = new Annonce(authorId, Categorie.EVENEMENT, title, "Test content");
+        annonce.setValidationStatus(ValidationStatus.VALIDE);
+        annonce.setModerateurId(moderatorId);
+        annonce.setModeratedAt(annonce.getCreatedAt().plusSeconds(1));
+        annonce.setExpiresAt(expiresAt);
+        return annonceRepository.saveAndFlush(annonce);
+    }
+
+    @Test
+    void findsOnlyNonExpiredAnnonces() {
+        User author = createUser("Ada", "Lovelace", "ada@example.com");
+        User moderator = createUser("Grace", "Hopper", "grace@example.com");
+        Instant start = Instant.now();
+
+        Annonce expired = createValidated(author.getId(), moderator.getId(), "Expired", start.plus(Duration.ofDays(5)));
+        Annonce stillVisible = createValidated(author.getId(), moderator.getId(), "Visible", start.plus(Duration.ofDays(20)));
+        Annonce noExpiry = createValidated(author.getId(), moderator.getId(), "No expiry", null);
+
+        // On se place 10 jours plus tard : la première annonce a expiré entre-temps.
+        List<UUID> ids = annonceRepository
+                .findNonExpirees(ValidationStatus.VALIDE, start.plus(Duration.ofDays(10)))
+                .stream().map(Annonce::getId).toList();
+
+        assertFalse(ids.contains(expired.getId()));
+        assertTrue(ids.contains(stillVisible.getId()));
+        assertTrue(ids.contains(noExpiry.getId()));
     }
 
     @Test
@@ -137,7 +169,7 @@ public class AnnonceRepositoryTest {
                 "Grace", "Hopper", "grace@example.com"
         );
 
-        createAnnonce(author.getId(), "Pending announcement");
+        Annonce pending = createAnnonce(author.getId(), "Pending announcement");
 
         Annonce validated = createAnnonce(
                 author.getId(), "Validated announcement"
@@ -155,8 +187,12 @@ public class AnnonceRepositoryTest {
         );
 
         // Assert
-        assertEquals(1, result.size());
-        assertEquals(validated.getId(), result.get(0).getId());
+        // Le test tourne sur la vraie base (Replace.NONE), qui peut déjà contenir d'autres
+        // annonces validées : on ne compte pas, on vérifie le contenu.
+        List<UUID> ids = result.stream().map(Annonce::getId).toList();
+        assertTrue(ids.contains(validated.getId()));
+        assertFalse(ids.contains(pending.getId()));
+        assertTrue(result.stream().allMatch(a -> a.getValidationStatus() == ValidationStatus.VALIDE));
     }
 
     @Test

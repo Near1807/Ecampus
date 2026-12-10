@@ -1,9 +1,13 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { DEV_USER } from "../config/devUser";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { getToken, logout } from "../api/auth";
+import { fetchMe } from "../api/users";
+import { USE_MOCK } from "../config/mock";
 import type { CurrentUser } from "../types/user";
 
 interface AuthContextValue {
   user: CurrentUser | null; // null = personne n'est connecté
+  /** Vrai tant qu'on ne sait pas encore qui est connecté (appel à /me en cours). */
+  loading: boolean;
   setUser: (user: CurrentUser | null) => void; // utilisé plus tard par le login / logout
 }
 
@@ -11,9 +15,27 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** Entoure l'application et partage l'utilisateur connecté avec tous les composants. */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  // ⚠ TEMPORAIRE : on démarre avec l'utilisateur de dev. Avec le login, ce sera null au départ.
-  const [user, setUser] = useState<CurrentUser | null>(DEV_USER);
-  return <AuthContext.Provider value={{ user, setUser }}>{children}</AuthContext.Provider>;
+  const [user, setUser] = useState<CurrentUser | null>(null);
+  // Rien à charger s'il n'y a pas de token (sauf en mock, où l'utilisateur de dev est toujours là).
+  const [loading, setLoading] = useState(USE_MOCK || getToken() !== null);
+
+  // Au démarrage (une seule fois) : demande au back qui est connecté.
+  useEffect(() => {
+    if (!loading) return;
+    const ctrl = new AbortController();
+    fetchMe(ctrl.signal)
+      .then((me) => setUser(me))
+      .catch(() => {
+        // Token expiré ou invalide : on l'oublie, personne n'est connecté.
+        if (!ctrl.signal.aborted) logout();
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false);
+      });
+    return () => ctrl.abort();
+  }, []);
+
+  return <AuthContext.Provider value={{ user, loading, setUser }}>{children}</AuthContext.Provider>;
 }
 
 /** Donne accès à l'utilisateur connecté depuis n'importe quel composant. */

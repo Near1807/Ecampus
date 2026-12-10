@@ -159,6 +159,8 @@ public class Annonce {
     /** Back to pending: no moderator, no moderation date (consistent with the CHECKs). */
     public void resetModeration() {
         this.validationStatus = ValidationStatus.EN_ATTENTE;
+        // L'importance sera choisie à nouveau par l'admin qui revalidera l'annonce.
+        this.niveauPriorite = NiveauPriorite.STANDARD;
         this.moderateurId = null;
         this.moderatedAt = null;
     }

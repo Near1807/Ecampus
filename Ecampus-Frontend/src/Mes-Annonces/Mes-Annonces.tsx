@@ -1,4 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createAnnonce, deleteAnnonce, fetchMesAnnonces, updateAnnonce, type AnnonceInput } from "../api/annonces.ts";
+import { fetchTemplates } from "../api/templates.ts";
+import { hasCard } from "../components/cards/registry.ts";
+import type { Annonce, NiveauPriorite, ValidationStatus } from "../types/annonce.ts";
+import { PRIORITY_NAMES } from "../config/categories.ts";
 import { useLocation } from "react-router-dom";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
@@ -29,8 +34,11 @@ const CATEGORIES: { value: Category; label: string }[] = [
     { value: "ANNONCE_ADMINISTRATION", label: "Annonce de l'administration" },
 ];
 
-/** Active templates (annonces.template_id). To be loaded from the API. The value is the id as text. */
-const TEMPLATES: { value: string; label: string }[] = [{ value: "0", label: "Standard" }];
+/** One choice of the template menu. The value is the id as text. */
+type TemplateOption = { value: string; label: string };
+
+/** Used until the API answers, or if it fails: STANDARD is always active (CHECK in the database). */
+const STANDARD_ONLY: TemplateOption[] = [{ value: "0", label: "Standard" }];
 
 /** Maximum length of annonces.titre (VARCHAR(255)). */
 const TITLE_MAX_LENGTH = 255;
@@ -44,13 +52,15 @@ const MAX_IMAGE_SIZE_MB = 5;
  * Dates are YYYY-MM-DD strings, except eventDate (YYYY-MM-DDTHH:mm). Empty string means "not set".
  */
 interface MyAnnonce {
-    id: number;
+    id: string;
     categorie: Category;
     templateId: number;
     titre: string;
     descriptionCourte: string;
     descriptionLongue: string;
     status: Status;
+    /** Importance choisie par l'admin à la validation (lecture seule pour l'auteur). */
+    niveauPriorite: NiveauPriorite;
     createdAt: string;
     eventDate: string;
     expiresAt: string;
@@ -60,7 +70,7 @@ interface MyAnnonce {
 
 /** Content of the form: id is null while creating a new announcement. */
 interface Draft {
-    id: number | null;
+    id: string | null;
     categorie: Category;
     templateId: number;
     titre: string;
@@ -84,39 +94,66 @@ const EMPTY_DRAFT: Draft = {
     images: [],
 };
 
-/** Placeholder data, to be replaced by the API once the contract is defined. */
-const INITIAL_ANNONCES: MyAnnonce[] = [
-    {
-        id: 1,
-        categorie: "EVENEMENT",
-        templateId: 0,
-        titre: "Afterwork du cercle",
-        descriptionCourte: "Afterwork de rentrée, jeudi prochain.",
-        descriptionLongue: "Afterwork de rentrée du cercle à la Cafétéria principale, jusqu'à 23h30.",
-        status: "pending",
-        createdAt: "2026-11-16",
-        eventDate: "2026-12-04T18:00",
-        expiresAt: "2026-12-05",
-        imageUrls: [],
-    },
-    {
-        id: 2,
-        categorie: "OBJET_TROUVE",
-        templateId: 0,
-        titre: "Clé USB noire trouvée",
-        descriptionCourte: "Déposée à l'accueil du bâtiment B.",
-        descriptionLongue: "Clé USB noire trouvée dans l'auditoire 3, déposée à l'accueil du bâtiment B.",
-        status: "validated",
-        createdAt: "2026-11-10",
-        eventDate: "",
-        expiresAt: "",
-        imageUrls: [],
-    },
-];
+/** Statut du back → statut du badge. */
+const BADGE_STATUS: Record<ValidationStatus, Status> = {
+    EN_ATTENTE: "pending",
+    VALIDE: "validated",
+    DECLINE: "declined",
+};
+
+/**
+ * @param iso - Une date complète ISO (UTC), ou null.
+ * @returns La date en heure locale au format YYYY-MM-DDTHH:mm (celui des champs du formulaire), ou "".
+ */
+function toLocalInput(iso: string | null | undefined): string {
+    if (!iso) return "";
+    const date = new Date(iso);
+    // toISOString donne l'heure UTC : on la décale du fuseau horaire pour retrouver l'heure locale.
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Convertit une annonce du back au format de la page. */
+function fromApi(annonce: Annonce): MyAnnonce {
+    return {
+        id: annonce.id,
+        categorie: annonce.categorie as Category, // une annonce d'étudiant n'est jamais JOURNAL
+        templateId: annonce.templateId,
+        titre: annonce.titre,
+        descriptionCourte: annonce.descriptionCourte ?? "",
+        descriptionLongue: annonce.descriptionLongue,
+        status: BADGE_STATUS[annonce.validationStatus],
+        niveauPriorite: annonce.niveauPriorite,
+        createdAt: toLocalInput(annonce.createdAt).slice(0, 10),
+        eventDate: toLocalInput(annonce.eventDate),
+        expiresAt: toLocalInput(annonce.expiresAt).slice(0, 10),
+        imageUrls: [], // pas encore d'images côté back
+    };
+}
 
 /** @returns Today's date as a YYYY-MM-DD string. */
 function today(): string {
     return new Date().toISOString().slice(0, 10);
+}
+
+/** Durée d'affichage par défaut et maximale (mêmes règles que le back : 7 jours, un an). */
+const DEFAULT_EXPIRATION_DAYS = 7;
+const MAX_EXPIRATION_DAYS = 365;
+
+/**
+ * @param days - Number of days to add to today (0 = today).
+ * @returns That local date as a YYYY-MM-DD string (the format of the date field).
+ */
+function inDays(days: number): string {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** @returns An empty form for a new announcement, which expires in one week by default. */
+function newDraft(): Draft {
+    return { ...EMPTY_DRAFT, expiresAt: inDays(DEFAULT_EXPIRATION_DAYS) };
 }
 
 /**
@@ -139,14 +176,49 @@ function formatDateTime(dateTime: string): string {
  * My announcements page: the announcements of the current user, with a form to create or edit one.
  * The form only contains what the user decides; the author, the creation date, the moderation fields
  * and the priority are filled by the back-end.
- * Starting point: data is local and nothing is sent to the back-end yet.
+ * The list is loaded, created, edited and deleted through the API.
  *
  * @returns The list view, or the form view while an announcement is being written.
  */
 export function MesAnnonces() {
-    const [annonces, setAnnonces] = useState(INITIAL_ANNONCES);
+    const [annonces, setAnnonces] = useState<MyAnnonce[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
+
+    // Choix du menu « Modèle d'affichage » : templates actifs en base ET dessinables par le front.
+    const [templateOptions, setTemplateOptions] = useState<TemplateOption[]>(STANDARD_ONLY);
+    useEffect(() => {
+        const ctrl = new AbortController();
+        fetchTemplates(ctrl.signal)
+            .then((templates) => {
+                const options = templates
+                    .filter((t) => hasCard(t.code))
+                    .map((t) => ({ value: String(t.id), label: t.nom }));
+                if (options.length > 0) setTemplateOptions(options);
+            })
+            .catch(() => {
+                // Pas grave : on garde « Standard », toujours disponible.
+            });
+        return () => ctrl.abort();
+    }, []);
+
+    // Au premier affichage : charge mes annonces depuis l'API (ou le mock).
+    useEffect(() => {
+        const ctrl = new AbortController();
+        fetchMesAnnonces(ctrl.signal)
+            .then((data) => setAnnonces(data.map(fromApi)))
+            .catch((e: unknown) => {
+                if (!ctrl.signal.aborted) setLoadError(e instanceof Error ? e.message : "Erreur inconnue");
+            })
+            .finally(() => {
+                if (!ctrl.signal.aborted) setLoading(false);
+            });
+        return () => ctrl.abort();
+    }, []);
     const [draft, setDraft] = useState<Draft | null>(null);
     const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
     const location = useLocation();
     // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
     // On ouvre le formulaire une seule fois par clé (sinon il se rouvrirait après « Annuler »).
@@ -154,12 +226,12 @@ export function MesAnnonces() {
     if (location.state?.nouvelle && location.key !== handledKey) {
         setHandledKey(location.key);
         setError("");
-        setDraft((current) => current ?? EMPTY_DRAFT);
+        setDraft((current) => current ?? newDraft());
     }
 
     function startNew() {
         setError("");
-        setDraft(EMPTY_DRAFT);
+        setDraft(newDraft());
     }
 
     function startEdit(annonce: MyAnnonce) {
@@ -177,13 +249,19 @@ export function MesAnnonces() {
         });
     }
 
-    function handleDelete(annonce: MyAnnonce) {
+    async function handleDelete(annonce: MyAnnonce) {
         if (!window.confirm(`Supprimer l'annonce « ${annonce.titre} » ? Cette action est définitive.`)) {
             return;
         }
-        // Free the browser memory used by its pictures (local previews until the upload exists).
-        annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
-        setAnnonces(annonces.filter((a) => a.id !== annonce.id));
+        setDeleteError("");
+        try {
+            await deleteAnnonce(annonce.id);
+            // Libère la mémoire des aperçus d'images (locaux tant que l'upload n'existe pas).
+            annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
+            setAnnonces((current) => current.filter((a) => a.id !== annonce.id));
+        } catch {
+            setDeleteError(`L'annonce « ${annonce.titre} » n'a pas pu être supprimée. Réessaie plus tard.`);
+        }
     }
 
     function cancel() {
@@ -202,7 +280,7 @@ export function MesAnnonces() {
         setDraft({ ...draft, ...change });
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (draft === null) {
             return;
@@ -217,42 +295,45 @@ export function MesAnnonces() {
             setError("La date d'expiration doit être après aujourd'hui.");
             return;
         }
-        const content = {
+        if (draft.expiresAt > inDays(MAX_EXPIRATION_DAYS)) {
+            setError("Une annonce peut rester affichée au maximum un an.");
+            return;
+        }
+        const input: AnnonceInput = {
             categorie: draft.categorie,
             templateId: draft.templateId,
             titre: draft.titre.trim(),
-            descriptionCourte: draft.descriptionCourte.trim(),
+            descriptionCourte: draft.descriptionCourte.trim() || null,
             descriptionLongue: draft.descriptionLongue.trim(),
-            eventDate: draft.eventDate,
-            expiresAt: draft.expiresAt,
+            // Le champ est en heure locale : new Date() le lit comme tel, toISOString() le passe en UTC.
+            eventDate: draft.eventDate !== "" ? new Date(draft.eventDate).toISOString() : null,
+            // L'annonce expire à la fin de la journée choisie.
+            expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
         };
-        // The previews stay valid after saving: they are the only copy of the pictures until the upload exists.
+        // Les aperçus restent valides : ce sont les seules copies des images tant que l'upload n'existe pas.
         const newImageUrls = draft.images.map((image) => image.previewUrl);
-        if (draft.id === null) {
-            const created: MyAnnonce = {
-                id: Date.now(),
-                ...content,
-                status: "pending",
-                createdAt: today(),
-                imageUrls: newImageUrls,
-            };
-            setAnnonces([created, ...annonces]);
-        } else {
-            setAnnonces(
-                annonces.map((annonce) =>
-                    annonce.id === draft.id
-                        ? {
-                              ...annonce,
-                              ...content,
-                              imageUrls: [...annonce.imageUrls, ...newImageUrls],
-                              status: "pending",
-                          }
-                        : annonce,
-                ),
-            );
-        }
+        setSaving(true);
         setError("");
-        setDraft(null);
+        try {
+            if (draft.id === null) {
+                const created = await createAnnonce(input);
+                setAnnonces([{ ...fromApi(created), imageUrls: newImageUrls }, ...annonces]);
+            } else {
+                const updated = await updateAnnonce(draft.id, input);
+                setAnnonces(
+                    annonces.map((annonce) =>
+                        annonce.id === draft.id
+                            ? { ...fromApi(updated), imageUrls: [...annonce.imageUrls, ...newImageUrls] }
+                            : annonce,
+                    ),
+                );
+            }
+            setDraft(null);
+        } catch {
+            setError("L'annonce n'a pas pu être enregistrée. Réessaie plus tard.");
+        } finally {
+            setSaving(false);
+        }
     }
 
     if (draft !== null) {
@@ -280,7 +361,16 @@ export function MesAnnonces() {
                         <Select
                             label="Modèle d'affichage"
                             value={String(draft.templateId)}
-                            options={TEMPLATES}
+                            options={
+                                // Annonce existante dont le template a été désactivé : on le signale
+                                // au lieu d'afficher un autre choix (le back refuserait l'enregistrement).
+                                templateOptions.some((o) => o.value === String(draft.templateId))
+                                    ? templateOptions
+                                    : [
+                                          { value: String(draft.templateId), label: "Modèle désactivé : choisis-en un autre" },
+                                          ...templateOptions,
+                                      ]
+                            }
                             onChange={(templateId) => updateDraft({ templateId: Number(templateId) })}
                         />
                     </div>
@@ -322,10 +412,12 @@ export function MesAnnonces() {
                         />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label color="muted">Date d'expiration (facultative)</Label>
+                        <Label color="muted">Date d'expiration (1 an maximum, une semaine si vide)</Label>
                         <Input
                             label="Date d'expiration"
                             type="date"
+                            min={inDays(1)}
+                            max={inDays(MAX_EXPIRATION_DAYS)}
                             value={draft.expiresAt}
                             onChange={(expiresAt) => updateDraft({ expiresAt })}
                         />
@@ -345,8 +437,8 @@ export function MesAnnonces() {
                     {error !== "" && <ErrorMessage>{error}</ErrorMessage>}
 
                     <div className="flex flex-wrap gap-3">
-                        <Button type="submit" icon="check">
-                            Enregistrer
+                        <Button type="submit" icon="check" disabled={saving}>
+                            {saving ? "Enregistrement…" : "Enregistrer"}
                         </Button>
                         <Button variant="secondary" onClick={cancel}>
                             Annuler
@@ -366,7 +458,13 @@ export function MesAnnonces() {
                 </Button>
             </div>
 
-            {annonces.length === 0 ? (
+            {deleteError !== "" && <ErrorMessage>{deleteError}</ErrorMessage>}
+
+            {loading ? (
+                <Body color="muted">Chargement de tes annonces…</Body>
+            ) : loadError !== "" ? (
+                <ErrorMessage>Impossible de charger tes annonces ({loadError}).</ErrorMessage>
+            ) : annonces.length === 0 ? (
                 <Body color="muted">Tu n'as pas encore d'annonce.</Body>
             ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -388,6 +486,10 @@ export function MesAnnonces() {
                             <Subtitle>{annonce.titre}</Subtitle>
                             {annonce.descriptionCourte !== "" && <Body color="muted">{annonce.descriptionCourte}</Body>}
                             {annonce.eventDate !== "" && <Small>Événement : {formatDateTime(annonce.eventDate)}</Small>}
+                            {annonce.status === "validated" && (
+                                // Choisie par l'admin qui a validé l'annonce.
+                                <Small color="muted">Importance : {PRIORITY_NAMES[annonce.niveauPriorite]}</Small>
+                            )}
                             <div className="flex items-center justify-between gap-3">
                                 <Small color="muted">
                                     Créée le {formatDate(annonce.createdAt)}

@@ -1,5 +1,6 @@
 import { ANTON, CREAM, MONO } from "../../theme/tokens";
-import { PlusIcon, SearchIcon, UserIcon } from "../ui/icons";
+import { PlusIcon, SearchIcon } from "../ui/icons";
+import { UserMenu } from "./UserMenu";
 import { Link, NavLink } from "react-router-dom";
 import { useSearchQuery } from "../../hooks/useSearchQuery";
 import { useAuth } from "../../auth/AuthContext";
@@ -169,46 +170,7 @@ export function TopBar({ accent }: { accent: string }) {
           <PlusIcon size={16} />
           Publier une annonce
         </Link>
-        {isAdmin(user) && (
-          <span
-            title="Vous êtes connecté avec un compte administrateur"
-            style={{
-              fontFamily: MONO,
-              fontSize: 10,
-              letterSpacing: ".08em",
-              textTransform: "uppercase",
-              padding: "4px 8px",
-              borderRadius: 3,
-              background: "rgba(255,244,226,.12)",
-              color: CREAM,
-              whiteSpace: "nowrap",
-            }}
-          >
-            Admin
-          </span>
-        )}
-        <Link
-          to="/login"
-          aria-label="Se connecter"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-            width: 44,
-            height: 44,
-            padding: 0,
-            lineHeight: 0,
-            borderRadius: "50%",
-            background: "#3A2A1E",
-            border: "1px solid rgba(255,244,226,.22)",
-            color: CREAM,
-            textDecoration: "none",
-            cursor: "pointer",
-          }}
-        >
-          <UserIcon />
-        </Link>
+        <UserMenu variant="topbar" />
       </div>
     </div>
   );
