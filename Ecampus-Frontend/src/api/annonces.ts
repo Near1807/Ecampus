@@ -1,6 +1,7 @@
 import type { Annonce, ValidationStatus } from "../types/annonce";
 import { MOCK_ANNONCES } from "../data/mockAnnonces";
 import { USE_MOCK } from "../config/mock";
+import { fromApi } from "./annonceMapper";
 
 export async function fetchAnnonces(signal?: AbortSignal): Promise<Annonce[]> {
   // Comme la vraie route /valide : seulement les annonces validées.
@@ -8,7 +9,7 @@ export async function fetchAnnonces(signal?: AbortSignal): Promise<Annonce[]> {
 
   const res = await fetch("/api/annonces/valide", { signal });
   if (!res.ok) throw new Error(`GET /api/annonces/valide → ${res.status}`);
-  return (await res.json()) as Annonce[];
+  return ((await res.json()) as Annonce[]).map(fromApi);
 }
 
 /** Toutes les annonces, quel que soit leur statut (réservé aux admins). */
@@ -17,7 +18,7 @@ export async function fetchAllAnnonces(signal?: AbortSignal): Promise<Annonce[]>
 
   const res = await fetch("/api/annonces", { signal });
   if (!res.ok) throw new Error(`GET /api/annonces → ${res.status}`);
-  return (await res.json()) as Annonce[];
+  return ((await res.json()) as Annonce[]).map(fromApi);
 }
 
 /** Passe une annonce au statut VALIDE et renvoie l'annonce mise à jour. */

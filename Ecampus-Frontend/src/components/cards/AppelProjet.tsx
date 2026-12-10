@@ -6,7 +6,7 @@ import type { CardProps } from './types'
 /** Template APPEL_PROJET — papier millimétré bleu avec date limite. */
 export function AppelProjet({ annonce, density }: CardProps) {
   const d = annonce.details ?? {}
-  const link = (size: number, extra = {}) => (
+  const link = (size: number, extra = {}) => !(density === 'lg' ? d.ctaLabel : d.ctaLabelCourt) ? null : (
     <a href={d.ctaHref ?? '#'} style={{ fontFamily: MONO, fontSize: size, color: '#EAF1FF', ...extra }}>
       {density === 'lg' ? d.ctaLabel : d.ctaLabelCourt}
     </a>

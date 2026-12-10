@@ -8,7 +8,8 @@ import { kickerOf, type CardProps } from './types'
 export function AfficheUne({ annonce, accent, density, variant }: CardProps) {
   const d = annonce.details ?? {}
   const lg = density === 'lg'
-  const cta = (
+  const ctaText = lg ? d.ctaLabel : d.ctaLabelCourt
+  const cta = !ctaText ? null : (
     <a
       href={d.ctaHref ?? '#'}
       style={{
