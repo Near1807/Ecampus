@@ -878,6 +878,12 @@ Pour une nouvelle couleur, ajoute une entrée à `PINS` dans `theme/tokens.ts`.
 ### Table `templates`
 La base ne stocke que `id`, `code`, `nom`, `actif` : **le template lui-même est du code React**. Le `code` est la clé stable que le front associe à un composant (`registry.ts`). La migration `20261120120000_seed_templates.sql` insère les 12 templates (ids 1 à 12) et réaligne la séquence d'identité.
 
+### Connexion de la page Home au serveur (état actuel)
+- `VITE_USE_MOCK=false` dans `.env.local` : `Home` lit `GET /api/annonces/valide` (route publique).
+- `api/annonceMapper.ts` (`fromApi`) complète chaque annonce : si `details` est absent, l'affichage (étiquette, date, échéance, paragraphes) est déduit des colonnes `categorie`, `event_date`, `expires_at`, `description_*`. Les liens `ctaHref` / `imageUrl` n'acceptent que http(s) ou relatif.
+- Migration `20261208120000_annonces_details_journal.sql` : colonne `details JSONB` (max ~20 Ko) et catégorie `JOURNAL`. Entité `Annonce`, `Categorie` et `AnnonceService.copyContent` suivent.
+- Les cartes n'affichent plus de bouton quand l'annonce n'a pas de lien (`AfficheUne`, `AppelProjet`, `PostIt`).
+
 ### Brancher le backend
 1. Créer `Ecampus-Frontend/.env.local` :
    ```

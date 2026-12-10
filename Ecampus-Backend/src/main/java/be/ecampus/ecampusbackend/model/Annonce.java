@@ -11,7 +11,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 /** An announcement written by a user and moderated by an administrator. */
@@ -69,6 +72,12 @@ public class Annonce {
     // Optional: the date of the event itself, for announcements that have one.
     @Column(name = "event_date")
     private Instant eventDate;
+
+    // Display fields of the templates (place, shown date, link, programme...), stored as JSONB.
+    // Optional: the front-end derives a default display when it is missing.
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "details", columnDefinition = "jsonb")
+    private Map<String, Object> details;
 
     protected Annonce() {
     }
@@ -151,6 +160,11 @@ public class Annonce {
         return eventDate;
     }
     public void setEventDate(Instant eventDate) {this.eventDate = eventDate;}
+
+    public Map<String, Object> getDetails() {
+        return details;
+    }
+    public void setDetails(Map<String, Object> details) {this.details = details;}
 
     public void setCategorie(Categorie categorie) {this.categorie = categorie;}
     public void setTitre(String titre) {this.titre = titre;}
