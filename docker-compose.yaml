@@ -21,6 +21,11 @@ services:
       ECAMPUS_SUPERADMIN_PASSWORD: ${ECAMPUS_SUPERADMIN_PASSWORD:-}
       # port de mailpit :  localhost
       MAIL_HOST: host.docker.internal
+      # Stockage Supabase Storage (bucket annonces)
+      SUPABASE_URL: ${SUPABASE_URL:-http://host.docker.internal:54321}
+      SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL:-http://127.0.0.1:54321}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-annonces}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped

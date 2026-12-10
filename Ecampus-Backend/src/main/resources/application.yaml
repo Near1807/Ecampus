@@ -43,6 +43,10 @@ spring:
           starttls:
             enable: false
 
+  servlet:
+      multipart:
+        max-file-size: 10MB
+        max-request-size: 15MB
 
 # Bloc de premier niveau (pas sous "spring:"), sinon les propriétés ne sont jamais lues.
 # Aucun secret ici : les valeurs viennent des variables d'environnement ou du fichier .env.
@@ -71,3 +75,10 @@ springdoc :
     persist-authorization : true # Permettra a OPENAPI swagger UI de garde l'authorisation apres Authentification pour travailler.
     # grace au AUTHORIZE Le JWT token va etre inserer automatiquement dans les autres requetes pour que nous puissions tester les autre routes 
     # sans problemes
+
+supabase:
+  url: ${SUPABASE_URL:http://127.0.0.1:54321}
+  public-url: ${SUPABASE_PUBLIC_URL:${SUPABASE_URL:http://127.0.0.1:54321}}
+  service-key: ${SUPABASE_SERVICE_KEY:}
+  storage:
+    bucket: ${SUPABASE_STORAGE_BUCKET:annonces}
