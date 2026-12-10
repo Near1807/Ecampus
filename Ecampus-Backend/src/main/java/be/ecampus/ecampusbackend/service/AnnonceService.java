@@ -160,6 +160,7 @@ public class AnnonceService {
         to.setTemplateId(from.getTemplateId() != null ? from.getTemplateId() : 0);
         to.setExpiresAt(from.getExpiresAt());
         to.setEventDate(from.getEventDate());
+        to.setDetails(from.getDetails());
         if (from.getNiveauPriorite() != null) {
             to.setNiveauPriorite(from.getNiveauPriorite());
         }
