@@ -42,16 +42,19 @@ public class AnnonceService {
     private final UserService userService;
     private final TemplateService templateService;
     private final MessagerieService messagerieService;
+    private final ImageService imageService;
 
     public AnnonceService(
             AnnonceRepository annonceRepository,
             UserService userService,
             TemplateService templateService,
-            MessagerieService messagerieService) {
+            MessagerieService messagerieService,
+            ImageService imageService) {
         this.annonceRepository = annonceRepository;
         this.userService = userService;
         this.templateService = templateService;
         this.messagerieService = messagerieService;
+        this.imageService = imageService;
     }
 
     public List<Annonce> getAllAnnonces() {
@@ -133,12 +136,11 @@ public class AnnonceService {
     public void deleteAnnonce(UUID id, Authentication authentication) {
         User actor = userService.currentUser(authentication);
         Annonce annonce = getAnnonceById(id);
-
         if (!annonce.getAuteurId().equals(actor.getId())) {
             throw ApiException.forbidden(
                     "Seul l'auteur peut supprimer cette annonce (un administrateur doit indiquer un motif)");
         }
-
+        this.imageService.deleteAllByAnnonceId(id);
         annonceRepository.delete(annonce);
     }
 
