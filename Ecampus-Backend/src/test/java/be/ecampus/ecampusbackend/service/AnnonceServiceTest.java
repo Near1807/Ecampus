@@ -63,6 +63,9 @@ class AnnonceServiceTest {
     @InjectMocks
     private AnnonceService annonceService;
 
+    @InjectMocks
+    private final ImageService imageService;
+
     // ------------------------------------------------------------------ helpers
 
     /** A user with a real id, as if loaded from the database. */
