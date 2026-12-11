@@ -13,6 +13,7 @@ import {
   type Discussion,
 } from "../hooks/useDiscussions.ts";
 import { formatMessageTime } from "../utils/date.ts";
+import { matchesText } from "../utils/search.ts";
 
 /**
  * Discussions page, administrator view: the list of discussions on one side, the open thread
@@ -40,6 +41,11 @@ export function Conversations() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [search, setSearch] = useState("");
+  // Recherche dans le sujet, le nom de l'autre personne et le texte des messages.
+  const visibles = discussions.filter((discussion) =>
+    matchesText(search, discussion.subject, discussion.author, ...discussion.messages.map((m) => m.content)),
+  );
 
   // À chaque ouverture d'une discussion, ses messages sont marqués comme lus côté back,
   // puis aussi à l'écran (la pastille « non lu » de cette discussion disparaît).
@@ -131,6 +137,14 @@ export function Conversations() {
       >
         <div className="flex flex-col gap-5 p-6 pb-4">
           <Title>Discussions</Title>
+          <Input
+            label="Rechercher une discussion"
+            type="search"
+            icon="search"
+            placeholder="Sujet, personne ou message…"
+            value={search}
+            onChange={setSearch}
+          />
         </div>
         <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-2">
           {loading && <Body color="muted">Chargement…</Body>}
@@ -142,7 +156,10 @@ export function Conversations() {
           {!loading && !error && discussions.length === 0 && (
             <Body color="muted">Aucune discussion.</Body>
           )}
-          {discussions.map((discussion) => (
+          {!loading && !error && discussions.length > 0 && visibles.length === 0 && (
+            <Body color="muted">Aucune discussion ne correspond à ta recherche.</Body>
+          )}
+          {visibles.map((discussion) => (
             <ConversationItem
               key={discussion.id}
               subject={discussion.subject}

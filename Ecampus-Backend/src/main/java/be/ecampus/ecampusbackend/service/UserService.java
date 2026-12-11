@@ -249,26 +249,34 @@ public class UserService {
     // Administration
     // ----------------------------------------------------------------
 
-    /** Seul un SUPERADMIN change un rôle, jamais le sien. */
+    /**
+     * Rôles : un ADMIN peut promouvoir un USER en ADMIN ; un SUPERADMIN peut aussi
+     * rétrograder un ADMIN en USER. Personne ne nomme ni ne modifie un SUPERADMIN
+     * par cette route, et personne ne change son propre rôle.
+     */
     @Transactional
     public UserResponse updateRole(
             Authentication authentication,
             UUID id,
             UserRole role) {
 
-        User actor = currentUser(authentication);
-
-        if (actor.getRole() != UserRole.SUPERADMIN) {
-            throw ApiException.forbidden(
-                    "Seul un SUPERADMIN peut changer un rôle"
-            );
-        }
-
+        User actor = requireAdmin(authentication);
         User target = findOrThrow(id);
 
         if (target.getId().equals(actor.getId())) {
             throw ApiException.forbidden(
                     "Impossible de changer son propre rôle"
+            );
+        }
+        if (role == UserRole.SUPERADMIN || target.getRole() == UserRole.SUPERADMIN) {
+            throw ApiException.forbidden(
+                    "Le rôle SUPERADMIN ne se gère pas depuis cette page"
+            );
+        }
+        boolean promotion = target.getRole() == UserRole.USER && role == UserRole.ADMIN;
+        if (actor.getRole() == UserRole.ADMIN && !promotion) {
+            throw ApiException.forbidden(
+                    "Un ADMIN peut seulement promouvoir un USER en ADMIN"
             );
         }
 
@@ -320,6 +328,14 @@ public class UserService {
         }
 
         return actor;
+    }
+
+    /**
+     * Pour les autres services uniquement : charge un compte SANS contrôle d'accès.
+     * Ne jamais renvoyer le résultat tel quel au client.
+     */
+    public User findUser(UUID id) {
+        return findOrThrow(id);
     }
 
     private User findOrThrow(UUID id) {

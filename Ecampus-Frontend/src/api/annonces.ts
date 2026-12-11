@@ -52,6 +52,24 @@ export async function changerPriorite(id: string, niveauPriorite: NiveauPriorite
   return (await res.json()) as Annonce;
 }
 
+/** Prénom et mail de l'auteur d'un objet trouvé ou à donner validé (connecté uniquement). */
+export async function fetchContactAuteur(id: string): Promise<{ prenom: string; mail: string }> {
+  if (USE_MOCK) return { prenom: "Auteur", mail: "auteur@example.com" };
+
+  const res = await apiFetch(`/api/annonces/${id}/contact`);
+  if (!res.ok) throw new Error(`GET /api/annonces/${id}/contact → ${res.status}`);
+  return (await res.json()) as { prenom: string; mail: string };
+}
+
+/** Remet une annonce validée ou refusée en attente (admin) et renvoie l'annonce mise à jour. */
+export async function remettreEnAttente(id: string): Promise<Annonce> {
+  if (USE_MOCK) return changerStatutMock(id, "EN_ATTENTE", "STANDARD");
+
+  const res = await apiFetch(`/api/annonces/${id}/remettre-en-attente`, { method: "PATCH" });
+  if (!res.ok) throw new Error(`PATCH /remettre-en-attente → ${res.status}`);
+  return (await res.json()) as Annonce;
+}
+
 /** Passe une annonce au statut DECLINE et renvoie l'annonce mise à jour. */
 export async function declinerAnnonce(id: string): Promise<Annonce> {
   if (USE_MOCK) return changerStatutMock(id, "DECLINE");
@@ -80,6 +98,8 @@ export interface AnnonceInput {
   /** Date complète ISO (ex. 2026-12-05T18:00:00.000Z), ou null. */
   eventDate: string | null;
   expiresAt: string | null;
+  /** Lien facultatif, http(s) uniquement (vérifié par le back et la base). */
+  lien: string | null;
 }
 
 /** Les annonces de l'utilisateur connecté, tous statuts confondus. */

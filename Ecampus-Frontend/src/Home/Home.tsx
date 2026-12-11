@@ -11,6 +11,7 @@ import { MobileBoardPage } from '../pages/MobileBoardPage'
 import { CREAM, DEFAULT_ACCENT, MONO } from '../theme/tokens'
 import type { Annonce } from '../types/annonce'
 import { isAdmin } from '../types/user'
+import { withDerivedDetails } from '../utils/derivedDetails'
 import { matchesSearch } from '../utils/search'
 
 /** Couleur d'accent et inclinaison des annonces (réglages du thème). */
@@ -63,7 +64,7 @@ export default function Home() {
       )}
       {selected && (
         <AnnonceModal
-          annonce={selected.annonce}
+          annonce={withDerivedDetails(selected.annonce)}
           accent={ACCENT}
           originRect={selected.rect}
           onClose={() => setSelected(null)}

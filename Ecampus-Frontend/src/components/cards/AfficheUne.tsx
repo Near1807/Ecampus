@@ -10,7 +10,7 @@ export function AfficheUne({ annonce, accent, density, variant }: CardProps) {
   const lg = density === 'lg'
   const cta = (
     <a
-      href={d.ctaHref ?? '#'}
+      href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer"
       style={{
         display: 'inline-flex',
         alignItems: 'center',

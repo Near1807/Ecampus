@@ -9,7 +9,6 @@ import { useLocation } from "react-router-dom";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
-import { IconButton } from "../components/IconButton.tsx";
 import { ImagePicker, releaseImages, type PickedImage } from "../components/ImagePicker.tsx";
 import { Input } from "../components/Input.tsx";
 import { Select } from "../components/Select.tsx";
@@ -18,6 +17,8 @@ import { Textarea } from "../components/Textarea.tsx";
 import { Body, Label, Small, Subtitle, Title } from "../components/Typography.tsx";
 import { AnnonceModal } from "../components/detail/AnnonceModal.tsx";
 import { DEFAULT_ACCENT } from "../theme/tokens.ts";
+import { withDerivedDetails } from "../utils/derivedDetails.ts";
+import { matchesText } from "../utils/search.ts";
 
 /** Categories accepted by the database (CHECK on annonces.categorie). */
 type Category =
@@ -67,6 +68,8 @@ interface MyAnnonce {
     createdAt: string;
     eventDate: string;
     expiresAt: string;
+    /** Lien facultatif. Chaîne vide = pas de lien. */
+    lien: string;
     /** Addresses of the pictures already saved. */
     imageUrls: string[];
 }
@@ -81,6 +84,8 @@ interface Draft {
     descriptionLongue: string;
     eventDate: string;
     expiresAt: string;
+    /** Lien facultatif. Chaîne vide = pas de lien. */
+    lien: string;
     /** Pictures chosen during this edit, not saved yet. */
     images: PickedImage[];
 }
@@ -94,6 +99,7 @@ const EMPTY_DRAFT: Draft = {
     descriptionLongue: "",
     eventDate: "",
     expiresAt: "",
+    lien: "",
     images: [],
 };
 
@@ -129,6 +135,7 @@ function fromApi(annonce: Annonce): MyAnnonce {
         createdAt: toLocalInput(annonce.createdAt).slice(0, 10),
         eventDate: toLocalInput(annonce.eventDate),
         expiresAt: toLocalInput(annonce.expiresAt).slice(0, 10),
+        lien: annonce.lien ?? "",
         imageUrls: [], // remplies après coup avec fetchImages (le back ne les renvoie pas avec l'annonce)
     };
 }
@@ -148,7 +155,40 @@ function draftToAnnonce(draft: Draft, savedImageUrl: string | undefined): Annonc
         createdAt: new Date().toISOString(),
         eventDate: draft.eventDate !== "" ? new Date(draft.eventDate).toISOString() : null,
         expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
+        lien: draft.lien.trim() || null,
         details: imageUrl ? { imageUrl } : undefined,
+    };
+}
+
+/** Formulaire pré-rempli avec une annonce existante (pour la modifier ou l'afficher en aperçu). */
+function draftFrom(annonce: MyAnnonce): Draft {
+    return {
+        id: annonce.id,
+        categorie: annonce.categorie,
+        templateId: annonce.templateId,
+        titre: annonce.titre,
+        descriptionCourte: annonce.descriptionCourte,
+        descriptionLongue: annonce.descriptionLongue,
+        eventDate: annonce.eventDate,
+        expiresAt: annonce.expiresAt,
+        lien: annonce.lien,
+        images: [],
+    };
+}
+
+/** Statut du badge → statut du back (inverse de BADGE_STATUS). */
+const API_STATUS: Record<Status, ValidationStatus> = {
+    pending: "EN_ATTENTE",
+    validated: "VALIDE",
+    declined: "DECLINE",
+};
+
+/** Une de mes annonces, telle qu'elle apparaît au tableau (avec son vrai statut et son importance). */
+function myAnnonceToAnnonce(annonce: MyAnnonce): Annonce {
+    return {
+        ...draftToAnnonce(draftFrom(annonce), annonce.imageUrls[0]),
+        validationStatus: API_STATUS[annonce.status],
+        niveauPriorite: annonce.niveauPriorite,
     };
 }
 
@@ -269,6 +309,9 @@ export function MesAnnonces() {
     /** Position du bouton « Aperçu » quand l'aperçu est ouvert (pour l'animation), sinon null. */
     const [previewRect, setPreviewRect] = useState<DOMRect | null>(null);
     const [deleteError, setDeleteError] = useState("");
+    const [search, setSearch] = useState("");
+    /** Annonce de la liste ouverte en aperçu, avec la position du bouton (pour l'animation). */
+    const [listPreview, setListPreview] = useState<{ annonce: Annonce; rect: DOMRect } | null>(null);
     const location = useLocation();
     // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
     // On ouvre le formulaire une seule fois par clé (sinon il se rouvrirait après « Annuler »).
@@ -286,17 +329,7 @@ export function MesAnnonces() {
 
     function startEdit(annonce: MyAnnonce) {
         setError("");
-        setDraft({
-            id: annonce.id,
-            categorie: annonce.categorie,
-            templateId: annonce.templateId,
-            titre: annonce.titre,
-            descriptionCourte: annonce.descriptionCourte,
-            descriptionLongue: annonce.descriptionLongue,
-            eventDate: annonce.eventDate,
-            expiresAt: annonce.expiresAt,
-            images: [],
-        });
+        setDraft(draftFrom(annonce));
     }
 
     async function handleDelete(annonce: MyAnnonce) {
@@ -370,6 +403,11 @@ export function MesAnnonces() {
             setError("Une annonce peut rester affichée au maximum un an.");
             return;
         }
+        // Même règle que le back et la base : seuls les liens web sont acceptés.
+        if (draft.lien.trim() !== "" && !/^https?:\/\/\S+$/i.test(draft.lien.trim())) {
+            setError("Le lien doit commencer par http:// ou https://");
+            return;
+        }
         const input: AnnonceInput = {
             categorie: draft.categorie,
             templateId: draft.templateId,
@@ -380,6 +418,7 @@ export function MesAnnonces() {
             eventDate: draft.eventDate !== "" ? new Date(draft.eventDate).toISOString() : null,
             // L'annonce expire à la fin de la journée choisie.
             expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
+            lien: draft.lien.trim() || null,
         };
         setSaving(true);
         setError("");
@@ -501,6 +540,16 @@ export function MesAnnonces() {
                         />
                     </div>
                     <div className="flex flex-col gap-1.5">
+                        <Label color="muted">Lien (facultatif)</Label>
+                        <Input
+                            label="Lien"
+                            type="url"
+                            placeholder="https://…"
+                            value={draft.lien}
+                            onChange={(lien) => updateDraft({ lien })}
+                        />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
                         <Label color="muted">Date d'expiration (1 an maximum, une semaine si vide)</Label>
                         <Input
                             label="Date d'expiration"
@@ -544,7 +593,7 @@ export function MesAnnonces() {
 
                 {previewRect && (
                     <AnnonceModal
-                        annonce={draftToAnnonce(draft, annonces.find((a) => a.id === draft.id)?.imageUrls[0])}
+                        annonce={withDerivedDetails(draftToAnnonce(draft, annonces.find((a) => a.id === draft.id)?.imageUrls[0]))}
                         accent={DEFAULT_ACCENT}
                         originRect={previewRect}
                         onClose={() => setPreviewRect(null)}
@@ -552,6 +601,23 @@ export function MesAnnonces() {
                 )}
             </div>
         );
+    }
+
+    const visibles = annonces.filter((annonce) =>
+        matchesText(search, annonce.titre, annonce.descriptionCourte, annonce.descriptionLongue),
+    );
+
+    /** Ligne d'infos d'une carte : dates et importance, séparées par « · ». */
+    function metaOf(annonce: MyAnnonce): string {
+        return [
+            `Créée le ${formatDate(annonce.createdAt)}`,
+            annonce.expiresAt !== "" ? `Expire le ${formatDate(annonce.expiresAt)}` : null,
+            annonce.eventDate !== "" ? `Événement : ${formatDateTime(annonce.eventDate)}` : null,
+            // Choisie par l'admin qui a validé l'annonce.
+            annonce.status === "validated" ? `Importance : ${PRIORITY_NAMES[annonce.niveauPriorite]}` : null,
+        ]
+            .filter(Boolean)
+            .join(" · ");
     }
 
     return (
@@ -563,6 +629,15 @@ export function MesAnnonces() {
                 </Button>
             </div>
 
+            <Input
+                label="Rechercher dans mes annonces"
+                type="search"
+                icon="search"
+                placeholder="Titre ou description…"
+                value={search}
+                onChange={setSearch}
+            />
+
             {deleteError !== "" && <ErrorMessage>{deleteError}</ErrorMessage>}
 
             {loading ? (
@@ -571,43 +646,73 @@ export function MesAnnonces() {
                 <ErrorMessage>Impossible de charger tes annonces ({loadError}).</ErrorMessage>
             ) : annonces.length === 0 ? (
                 <Body color="muted">Tu n'as pas encore d'annonce.</Body>
+            ) : visibles.length === 0 ? (
+                <Body color="muted">Aucune annonce ne correspond à ta recherche.</Body>
             ) : (
-                <div className="grid gap-4 sm:grid-cols-2">
-                    {annonces.map((annonce) => (
+                <div className="flex flex-col gap-4">
+                    {visibles.map((annonce) => (
                         <Card key={annonce.id} variant="dark">
-                            {annonce.imageUrls.length > 0 && (
-                                <img
-                                    src={annonce.imageUrls[0]}
-                                    alt=""
-                                    className="aspect-video w-full rounded-sm object-cover"
-                                />
-                            )}
+                            {/* En-tête : catégorie à gauche, statut à droite (comme les pages de gestion). */}
                             <div className="flex items-center justify-between gap-3">
                                 <Label color="primary">
                                     {CATEGORIES.find((category) => category.value === annonce.categorie)?.label}
                                 </Label>
                                 <StatusBadge status={annonce.status} />
                             </div>
-                            <Subtitle>{annonce.titre}</Subtitle>
-                            {annonce.descriptionCourte !== "" && <Body color="muted">{annonce.descriptionCourte}</Body>}
-                            {annonce.eventDate !== "" && <Small>Événement : {formatDateTime(annonce.eventDate)}</Small>}
-                            {annonce.status === "validated" && (
-                                // Choisie par l'admin qui a validé l'annonce.
-                                <Small color="muted">Importance : {PRIORITY_NAMES[annonce.niveauPriorite]}</Small>
-                            )}
-                            <div className="flex items-center justify-between gap-3">
-                                <Small color="muted">
-                                    Créée le {formatDate(annonce.createdAt)}
-                                    {annonce.expiresAt !== "" && " · Expire le " + formatDate(annonce.expiresAt)}
-                                </Small>
-                                <div className="flex gap-2">
-                                    <IconButton icon="edit" label="Modifier l'annonce" onClick={() => startEdit(annonce)} />
-                                    <IconButton icon="delete" label="Supprimer l'annonce" onClick={() => handleDelete(annonce)} />
+                            <div className="flex items-start gap-4">
+                                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                                    <Subtitle>{annonce.titre}</Subtitle>
+                                    {/* Même style que <Body color="muted">, limité à 3 lignes. */}
+                                    <p className="line-clamp-3 font-serif text-[16px] leading-[24px] text-foreground/70">
+                                        {annonce.descriptionCourte || annonce.descriptionLongue}
+                                    </p>
+                                </div>
+                                {annonce.imageUrls.length > 0 && (
+                                    <img
+                                        src={annonce.imageUrls[0]}
+                                        alt=""
+                                        className="h-24 w-24 shrink-0 rounded-sm object-cover"
+                                    />
+                                )}
+                            </div>
+                            <Small color="muted">{metaOf(annonce)}</Small>
+
+                            {/* Barre d'actions : aperçu à gauche, modifier / supprimer à droite. */}
+                            <div className="mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-foreground/10 pt-4">
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    icon="visibility"
+                                    onClick={(event) =>
+                                        setListPreview({
+                                            annonce: myAnnonceToAnnonce(annonce),
+                                            rect: event.currentTarget.getBoundingClientRect(),
+                                        })
+                                    }
+                                >
+                                    Aperçu
+                                </Button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button size="sm" variant="secondary" icon="delete" onClick={() => handleDelete(annonce)}>
+                                        Supprimer
+                                    </Button>
+                                    <Button size="sm" icon="edit" onClick={() => startEdit(annonce)}>
+                                        Modifier
+                                    </Button>
                                 </div>
                             </div>
                         </Card>
                     ))}
                 </div>
+            )}
+
+            {listPreview && (
+                <AnnonceModal
+                    annonce={withDerivedDetails(listPreview.annonce)}
+                    accent={DEFAULT_ACCENT}
+                    originRect={listPreview.rect}
+                    onClose={() => setListPreview(null)}
+                />
             )}
         </div>
     );

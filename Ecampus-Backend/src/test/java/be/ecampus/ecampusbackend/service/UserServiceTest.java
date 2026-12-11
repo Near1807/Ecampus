@@ -256,8 +256,63 @@ class UserServiceTest {
     }
 
     @Test
-    void adminCannotChangeARole() {
+    void adminPromotesAUserToAdmin() {
+        User target = user(UserRole.USER);
         loggedInAs(user(UserRole.ADMIN));
+        existsInDatabase(target);
+
+        UserResponse response = userService.updateRole(authentication, target.getId(), UserRole.ADMIN);
+
+        assertEquals(UserRole.ADMIN, response.role());
+    }
+
+    @Test
+    void adminCannotDemoteAnAdmin() {
+        User target = user(UserRole.ADMIN);
+        loggedInAs(user(UserRole.ADMIN));
+        existsInDatabase(target);
+
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> userService.updateRole(authentication, target.getId(), UserRole.USER));
+        assertEquals(UserRole.ADMIN, target.getRole());
+    }
+
+    @Test
+    void superadminDemotesAnAdmin() {
+        User target = user(UserRole.ADMIN);
+        loggedInAs(user(UserRole.SUPERADMIN));
+        existsInDatabase(target);
+
+        UserResponse response = userService.updateRole(authentication, target.getId(), UserRole.USER);
+
+        assertEquals(UserRole.USER, response.role());
+    }
+
+    @Test
+    void nobodyCanGrantSuperadmin() {
+        User target = user(UserRole.ADMIN);
+        loggedInAs(user(UserRole.SUPERADMIN));
+        existsInDatabase(target);
+
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> userService.updateRole(authentication, target.getId(), UserRole.SUPERADMIN));
+        assertEquals(UserRole.ADMIN, target.getRole());
+    }
+
+    @Test
+    void cannotChangeTheRoleOfASuperadmin() {
+        User target = user(UserRole.SUPERADMIN);
+        loggedInAs(user(UserRole.SUPERADMIN));
+        existsInDatabase(target);
+
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> userService.updateRole(authentication, target.getId(), UserRole.ADMIN));
+        assertEquals(UserRole.SUPERADMIN, target.getRole());
+    }
+
+    @Test
+    void userCannotChangeARole() {
+        loggedInAs(user(UserRole.USER));
 
         assertApiError(HttpStatus.FORBIDDEN,
                 () -> userService.updateRole(authentication, UUID.randomUUID(), UserRole.ADMIN));
