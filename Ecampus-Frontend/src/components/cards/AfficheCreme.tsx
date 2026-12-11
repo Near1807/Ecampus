@@ -1,12 +1,25 @@
-import { ANTON, CREAM, FRAUNCES, MONO, pick } from '../../theme/tokens'
+import type { CSSProperties } from 'react'
+import { ANTON, CREAM, FRAUNCES, MONO, pick, type Density } from '../../theme/tokens'
 import { Pin } from '../ui/Pin'
 import { Tag } from '../ui/Tag'
 import { kickerOf, type CardProps } from './types'
+
+/** Titre sobre (importance Standard) : police du texte, couleur d'encre, taille raisonnable. */
+const CALM_TITLE = (density: Density): CSSProperties => ({
+  margin: 0,
+  fontFamily: FRAUNCES,
+  fontWeight: 600,
+  fontSize: pick(density, 30, 22, 18),
+  lineHeight: 1.15,
+  color: '#2A211A',
+})
 
 /** Template AFFICHE_CREME (et STANDARD) — affiche crème, gros titre en couleur d'accent. */
 export function AfficheCreme({ annonce, accent, density }: CardProps) {
   const d = annonce.details ?? {}
   const lg = density === 'lg'
+  // Importance Standard : la grande police rouge prend trop de place, on garde un titre sobre.
+  const calm = annonce.niveauPriorite === 'STANDARD'
   return (
     <article
       style={{
@@ -41,8 +54,8 @@ export function AfficheCreme({ annonce, accent, density }: CardProps) {
         >
           {kickerOf(annonce, density) || 'Annonce'}
         </Tag>
-        {/* 26 px en demi-largeur : « AFTERWORK » tient dans une carte d'une colonne */}
-        <h2 style={{ margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: pick(density, 52, 38, 26), lineHeight: 0.92, textTransform: 'uppercase', color: accent }}>
+        {/* Grand titre : 26 px en demi-largeur, « AFTERWORK » tient dans une carte d'une colonne */}
+        <h2 style={calm ? CALM_TITLE(density) : { margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: pick(density, 52, 38, 26), lineHeight: 0.92, textTransform: 'uppercase', color: accent }}>
           {annonce.titre}
         </h2>
         <p style={{ margin: lg ? 0 : 'auto 0 0', fontFamily: FRAUNCES, fontSize: pick(density, 16, 14, 12.5), lineHeight: 1.35 }}>

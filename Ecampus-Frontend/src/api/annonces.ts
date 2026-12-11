@@ -35,6 +35,23 @@ export async function validerAnnonce(id: string, niveauPriorite: NiveauPriorite)
   return (await res.json()) as Annonce;
 }
 
+/** Change l'importance d'une annonce (admin), quel que soit son statut, et renvoie l'annonce mise à jour. */
+export async function changerPriorite(id: string, niveauPriorite: NiveauPriorite): Promise<Annonce> {
+  if (USE_MOCK) {
+    const current = MOCK_ANNONCES.find((a) => a.id === id);
+    if (!current) throw new Error("Annonce introuvable");
+    return changerStatutMock(id, current.validationStatus, niveauPriorite);
+  }
+
+  const res = await apiFetch(`/api/annonces/${id}/priorite`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ niveauPriorite }),
+  });
+  if (!res.ok) throw new Error(`PATCH /priorite → ${res.status}`);
+  return (await res.json()) as Annonce;
+}
+
 /** Passe une annonce au statut DECLINE et renvoie l'annonce mise à jour. */
 export async function declinerAnnonce(id: string): Promise<Annonce> {
   if (USE_MOCK) return changerStatutMock(id, "DECLINE");

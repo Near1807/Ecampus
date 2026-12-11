@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchAllAnnonces } from '../api/annonces'
+import { withFirstImage } from '../api/images'
 import { fetchUserName } from '../api/users'
 import type { Annonce } from '../types/annonce'
 
@@ -23,6 +24,11 @@ export function useAllAnnonces() {
         if (ctrl.signal.aborted) return
         setAnnonces(data)
         setAuteurs(Object.fromEntries(ids.map((id, i) => [id, noms[i]])))
+        // Puis les images, sans bloquer l'affichage de la liste.
+        void withFirstImage(data, ctrl.signal).then((withImgs) => {
+          if (ctrl.signal.aborted) return
+          setAnnonces((current) => current.map((a) => withImgs.find((w) => w.id === a.id) ?? a))
+        })
       })
       .catch((e: unknown) => {
         if (!ctrl.signal.aborted) setError(e instanceof Error ? e.message : 'Erreur inconnue')

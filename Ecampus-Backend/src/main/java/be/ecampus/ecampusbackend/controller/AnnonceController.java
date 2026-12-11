@@ -99,6 +99,17 @@ public class AnnonceController {
         return annonceService.validerAnnonce(id, request.niveauPriorite(), authentication);
     }
 
+    /** Change l'importance d'une annonce, quel que soit son statut (admin uniquement). */
+    @PatchMapping("/{id}/priorite")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
+    public Annonce changerPriorite(
+            @PathVariable UUID id,
+            @RequestBody ValiderRequest request,
+            Authentication authentication) {
+
+        return annonceService.changerPriorite(id, request.niveauPriorite(), authentication);
+    }
+
     @PatchMapping("/{id}/decliner")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public Annonce declinerAnnonce(
