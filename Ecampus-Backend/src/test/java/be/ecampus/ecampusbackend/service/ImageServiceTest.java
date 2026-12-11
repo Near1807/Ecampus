@@ -166,4 +166,32 @@ class ImageServiceTest {
         order.verify(storageService).delete(path);
         order.verify(imageRepository).delete(img);
     }
+
+    @Test
+    void deleteAllByAnnonceId_SupprimeToutesLesImagesDansStoragePuisEnBase() {
+        String path1 = annonceId + "/img1.png";
+        String path2 = annonceId + "/img2.jpg";
+        Image img1 = new Image(annonceId, path1);
+        Image img2 = new Image(annonceId, path2);
+        List<Image> images = List.of(img1, img2);
+
+        when(imageRepository.findByAnnonceIdOrderByCreatedAtAsc(annonceId)).thenReturn(images);
+
+        imageService.deleteAllByAnnonceId(annonceId);
+
+        var order = inOrder(storageService, imageRepository);
+        order.verify(storageService).delete(path1);
+        order.verify(storageService).delete(path2);
+        order.verify(imageRepository).deleteAll(images);
+    }
+
+    @Test
+    void deleteAllByAnnonceId_SansImage_NeSupprimeRienDansStorage() {
+        when(imageRepository.findByAnnonceIdOrderByCreatedAtAsc(annonceId)).thenReturn(List.of());
+
+        imageService.deleteAllByAnnonceId(annonceId);
+
+        verify(storageService, never()).delete(anyString());
+        verify(imageRepository).deleteAll(List.of());
+    }
 }

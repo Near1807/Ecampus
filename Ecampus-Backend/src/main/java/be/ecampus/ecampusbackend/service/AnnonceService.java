@@ -38,16 +38,19 @@ public class AnnonceService {
     private final UserService userService;
     private final TemplateService templateService;
     private final MessagerieService messagerieService;
+    private final ImageService imageService;
 
     public AnnonceService(
             AnnonceRepository annonceRepository,
             UserService userService,
             TemplateService templateService,
-            MessagerieService messagerieService) {
+            MessagerieService messagerieService,
+            ImageService imageService) {
         this.annonceRepository = annonceRepository;
         this.userService = userService;
         this.templateService = templateService;
         this.messagerieService = messagerieService;
+        this.imageService = imageService;
     }
 
     public List<Annonce> getAllAnnonces() {
@@ -135,6 +138,9 @@ public class AnnonceService {
                     "Seul l'auteur peut supprimer cette annonce (un administrateur doit indiquer un motif)");
         }
 
+        // Suppression préalable des images (Storage + table images)
+        imageService.deleteAllByAnnonceId(id);
+
         annonceRepository.delete(annonce);
     }
 
@@ -159,6 +165,10 @@ public class AnnonceService {
                 admin.getId(),
                 "Votre annonce « " + annonce.getTitre() + " » a été supprimée par la modération.\n"
                         + "Motif : " + motif.trim());
+
+        // Suppression préalable des images (Storage + table images)
+        imageService.deleteAllByAnnonceId(id);
+        
         annonceRepository.delete(annonce);
     }
 
