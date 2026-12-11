@@ -136,12 +136,11 @@ public class AnnonceService {
     public void deleteAnnonce(UUID id, Authentication authentication) {
         User actor = userService.currentUser(authentication);
         Annonce annonce = getAnnonceById(id);
-        this.imageService.deleteAllByAnnonceId(id);
         if (!annonce.getAuteurId().equals(actor.getId())) {
             throw ApiException.forbidden(
                     "Seul l'auteur peut supprimer cette annonce (un administrateur doit indiquer un motif)");
         }
-
+        this.imageService.deleteAllByAnnonceId(id);
         annonceRepository.delete(annonce);
     }
 
