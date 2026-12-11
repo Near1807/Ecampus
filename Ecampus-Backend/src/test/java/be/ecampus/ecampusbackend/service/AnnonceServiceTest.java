@@ -64,7 +64,7 @@ class AnnonceServiceTest {
     private AnnonceService annonceService;
 
     @Mock
-    private final ImageService imageService;
+    private ImageService imageService;
 
     // ------------------------------------------------------------------ helpers
 
