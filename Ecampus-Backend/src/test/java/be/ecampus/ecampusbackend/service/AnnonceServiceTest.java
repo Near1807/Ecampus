@@ -385,6 +385,54 @@ class AnnonceServiceTest {
         verify(annonceRepository, never()).save(any());
     }
 
+    // ------------------------------------------------------------------ priority change
+
+    @Test
+    void adminChangesThePriorityOfAnAlreadyValidatedAnnonce() {
+        UUID id = UUID.randomUUID();
+        Annonce annonce = annonceBy(user(UserRole.USER));
+        annonce.setValidationStatus(ValidationStatus.VALIDE);
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+        when(annonceRepository.save(annonce)).thenReturn(annonce);
+
+        Annonce result = annonceService.changerPriorite(id, NiveauPriorite.HAUTE_PRIORITE, authentication);
+
+        assertEquals(NiveauPriorite.HAUTE_PRIORITE, result.getNiveauPriorite());
+        // Le statut de validation ne bouge pas.
+        assertEquals(ValidationStatus.VALIDE, result.getValidationStatus());
+    }
+
+    @Test
+    void cannotChangeThePriorityWithoutAValue() {
+        UUID id = UUID.randomUUID();
+
+        assertApiError(HttpStatus.BAD_REQUEST, () -> annonceService.changerPriorite(id, null, authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
+    @Test
+    void userCannotChangeThePriority() {
+        UUID id = UUID.randomUUID();
+        loggedInAs(user(UserRole.USER));
+
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> annonceService.changerPriorite(id, NiveauPriorite.A_LA_UNE, authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
+    @Test
+    void adminCannotChangeThePriorityOfHisOwnAnnonce() {
+        UUID id = UUID.randomUUID();
+        User admin = user(UserRole.ADMIN);
+        loggedInAs(admin);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonceBy(admin)));
+
+        assertApiError(HttpStatus.FORBIDDEN,
+                () -> annonceService.changerPriorite(id, NiveauPriorite.A_LA_UNE, authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
     @Test
     void authorCannotChooseThePriorityOnCreation() {
         loggedInAs(user(UserRole.USER));

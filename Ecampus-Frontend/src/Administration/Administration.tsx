@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { declinerAnnonce, validerAnnonce } from "../api/annonces.ts";
+import { changerPriorite, declinerAnnonce, validerAnnonce } from "../api/annonces.ts";
 import { ouvrirConversation } from "../api/messagerie.ts";
 import { fetchTemplates } from "../api/templates.ts";
 import { useAuth } from "../auth/AuthContext.tsx";
@@ -140,7 +140,12 @@ export function Administration() {
         setActionError("");
         try {
             const updated = await action(id);
-            setAnnonces((current) => current.map((annonce) => (annonce.id === id ? updated : annonce)));
+            // Le back ne renvoie pas les images : on garde celle déjà chargée.
+            setAnnonces((current) =>
+                current.map((annonce) =>
+                    annonce.id === id ? { ...updated, details: updated.details ?? annonce.details } : annonce,
+                ),
+            );
         } catch {
             setActionError("L'action n'a pas pu être enregistrée. Réessaie plus tard.");
         } finally {
@@ -226,11 +231,19 @@ export function Administration() {
                                 Par {auteurOf(annonce)} · Créée le {formatDate(annonce.createdAt)}
                             </Small>
                             {statusOf(annonce) === "validated" && (
-                                // Importance choisie par l'admin qui l'a validée.
-                                <Small color="muted">
-                                    Importance :{" "}
-                                    {PRIORITY_NAMES[annonce.niveauPriorite]}
-                                </Small>
+                                // Importance modifiable à tout moment : un changement est enregistré tout de suite.
+                                <div className="flex items-center gap-2">
+                                    <Small color="muted">Importance :</Small>
+                                    <div className="w-40">
+                                        <Select
+                                            label="Importance de l'annonce"
+                                            value={annonce.niveauPriorite}
+                                            options={PRIORITY_OPTIONS}
+                                            onChange={(p) => moderate(annonce.id, (id) => changerPriorite(id, p))}
+                                            disabled={busyId === annonce.id}
+                                        />
+                                    </div>
+                                </div>
                             )}
 
                             <div className="flex flex-wrap gap-2">

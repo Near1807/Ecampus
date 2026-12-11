@@ -168,8 +168,8 @@ public class AnnonceService {
     }
 
     /**
-     * Valide une annonce. L'admin choisit son importance à ce moment-là : c'est la seule
-     * façon de changer la priorité (l'auteur ne peut pas la choisir lui-même).
+     * Valide une annonce. L'admin choisit son importance à ce moment-là, et peut la changer
+     * ensuite avec changerPriorite (l'auteur ne peut pas la choisir lui-même).
      */
     @Transactional
     public Annonce validerAnnonce(UUID id, NiveauPriorite niveauPriorite, Authentication authentication) {
@@ -177,6 +177,22 @@ public class AnnonceService {
             throw ApiException.badRequest("Choisis un niveau d'importance pour valider l'annonce");
         }
         return moderate(id, authentication, ValidationStatus.VALIDE, niveauPriorite);
+    }
+
+    /** Change l'importance d'une annonce à tout moment, sans toucher à son statut de validation. */
+    @Transactional
+    public Annonce changerPriorite(UUID id, NiveauPriorite niveauPriorite, Authentication authentication) {
+        if (niveauPriorite == null) {
+            throw ApiException.badRequest("Choisis un niveau d'importance");
+        }
+        User admin = checkAdmin(authentication);
+        Annonce annonce = getAnnonceById(id);
+        // Même règle que la modération : un admin ne décide pas pour sa propre annonce.
+        if (annonce.getAuteurId().equals(admin.getId())) {
+            throw ApiException.forbidden("Un administrateur ne peut pas modifier l'importance de sa propre annonce");
+        }
+        annonce.setNiveauPriorite(niveauPriorite);
+        return annonceRepository.save(annonce);
     }
 
     @Transactional

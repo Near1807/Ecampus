@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createAnnonce, deleteAnnonce, fetchMesAnnonces, updateAnnonce, type AnnonceInput } from "../api/annonces.ts";
+import { fetchImages, uploadImage } from "../api/images.ts";
 import { fetchTemplates } from "../api/templates.ts";
 import { hasCard } from "../components/cards/registry.ts";
 import type { Annonce, NiveauPriorite, ValidationStatus } from "../types/annonce.ts";
@@ -15,6 +16,8 @@ import { Select } from "../components/Select.tsx";
 import { StatusBadge, type Status } from "../components/StatusBadge.tsx";
 import { Textarea } from "../components/Textarea.tsx";
 import { Body, Label, Small, Subtitle, Title } from "../components/Typography.tsx";
+import { AnnonceModal } from "../components/detail/AnnonceModal.tsx";
+import { DEFAULT_ACCENT } from "../theme/tokens.ts";
 
 /** Categories accepted by the database (CHECK on annonces.categorie). */
 type Category =
@@ -126,7 +129,26 @@ function fromApi(annonce: Annonce): MyAnnonce {
         createdAt: toLocalInput(annonce.createdAt).slice(0, 10),
         eventDate: toLocalInput(annonce.eventDate),
         expiresAt: toLocalInput(annonce.expiresAt).slice(0, 10),
-        imageUrls: [], // pas encore d'images côté back
+        imageUrls: [], // remplies après coup avec fetchImages (le back ne les renvoie pas avec l'annonce)
+    };
+}
+
+/** Construit une annonce « comme sur le tableau » à partir du formulaire, pour l'aperçu. */
+function draftToAnnonce(draft: Draft, savedImageUrl: string | undefined): Annonce {
+    const imageUrl = draft.images[0]?.previewUrl ?? savedImageUrl;
+    return {
+        id: draft.id ?? "apercu",
+        categorie: draft.categorie,
+        titre: draft.titre.trim() || "Titre de l'annonce",
+        descriptionCourte: draft.descriptionCourte.trim() || null,
+        descriptionLongue: draft.descriptionLongue.trim() || "Description de l'annonce",
+        niveauPriorite: "STANDARD", // l'importance est choisie par l'admin à la validation
+        validationStatus: "EN_ATTENTE",
+        templateId: draft.templateId,
+        createdAt: new Date().toISOString(),
+        eventDate: draft.eventDate !== "" ? new Date(draft.eventDate).toISOString() : null,
+        expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
+        details: imageUrl ? { imageUrl } : undefined,
     };
 }
 
@@ -202,11 +224,37 @@ export function MesAnnonces() {
         return () => ctrl.abort();
     }, []);
 
-    // Au premier affichage : charge mes annonces depuis l'API (ou le mock).
+    // Au premier affichage : charge mes annonces depuis l'API (ou le mock), puis leurs images.
     useEffect(() => {
         const ctrl = new AbortController();
+
+        // Les images de chaque annonce, demandées en parallèle. Si celles d'une annonce
+        // ne se chargent pas, elle reste simplement sans image.
+        async function loadImages(data: Annonce[]) {
+            const urlsById = new Map<string, string[]>();
+            await Promise.all(
+                data.map(async (annonce) => {
+                    try {
+                        const images = await fetchImages(annonce.id, ctrl.signal);
+                        urlsById.set(annonce.id, images.map((image) => image.url));
+                    } catch {
+                        // Pas grave : l'annonce s'affiche sans image.
+                    }
+                }),
+            );
+            if (ctrl.signal.aborted) return;
+            // Mise à jour « fonctionnelle » (current => ...) : on part de la liste actuelle, pour ne pas
+            // effacer une annonce créée pendant le chargement des images.
+            setAnnonces((current) =>
+                current.map((annonce) => ({ ...annonce, imageUrls: urlsById.get(annonce.id) ?? annonce.imageUrls })),
+            );
+        }
+
         fetchMesAnnonces(ctrl.signal)
-            .then((data) => setAnnonces(data.map(fromApi)))
+            .then((data) => {
+                setAnnonces(data.map(fromApi));
+                void loadImages(data); // pas de await : la liste s'affiche sans attendre les images
+            })
             .catch((e: unknown) => {
                 if (!ctrl.signal.aborted) setLoadError(e instanceof Error ? e.message : "Erreur inconnue");
             })
@@ -218,6 +266,8 @@ export function MesAnnonces() {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
+    /** Position du bouton « Aperçu » quand l'aperçu est ouvert (pour l'animation), sinon null. */
+    const [previewRect, setPreviewRect] = useState<DOMRect | null>(null);
     const [deleteError, setDeleteError] = useState("");
     const location = useLocation();
     // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
@@ -280,6 +330,27 @@ export function MesAnnonces() {
         setDraft({ ...draft, ...change });
     }
 
+    /**
+     * Envoie les images une par une (dans l'ordre choisi), sans s'arrêter à la première erreur.
+     * Renvoie les adresses publiques des images envoyées, et la liste des images qui ont échoué.
+     */
+    async function uploadAll(
+        annonceId: string,
+        images: PickedImage[],
+    ): Promise<{ urls: string[]; failed: PickedImage[] }> {
+        const urls: string[] = [];
+        const failed: PickedImage[] = [];
+        for (const image of images) {
+            try {
+                const uploaded = await uploadImage(annonceId, image.file);
+                urls.push(uploaded.url);
+            } catch {
+                failed.push(image);
+            }
+        }
+        return { urls, failed };
+    }
+
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (draft === null) {
@@ -310,23 +381,41 @@ export function MesAnnonces() {
             // L'annonce expire à la fin de la journée choisie.
             expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
         };
-        // Les aperçus restent valides : ce sont les seules copies des images tant que l'upload n'existe pas.
-        const newImageUrls = draft.images.map((image) => image.previewUrl);
         setSaving(true);
         setError("");
         try {
+            let savedId: string;
+            let failed: PickedImage[];
             if (draft.id === null) {
                 const created = await createAnnonce(input);
-                setAnnonces([{ ...fromApi(created), imageUrls: newImageUrls }, ...annonces]);
+                const result = await uploadAll(created.id, draft.images);
+                savedId = created.id;
+                failed = result.failed;
+                setAnnonces([{ ...fromApi(created), imageUrls: result.urls }, ...annonces]);
             } else {
                 const updated = await updateAnnonce(draft.id, input);
+                const result = await uploadAll(updated.id, draft.images);
+                savedId = updated.id;
+                failed = result.failed;
                 setAnnonces(
                     annonces.map((annonce) =>
                         annonce.id === draft.id
-                            ? { ...fromApi(updated), imageUrls: [...annonce.imageUrls, ...newImageUrls] }
+                            ? { ...fromApi(updated), imageUrls: [...annonce.imageUrls, ...result.urls] }
                             : annonce,
                     ),
                 );
+            }
+            // Les images envoyées sont dans le bucket : leurs aperçus locaux ne servent plus.
+            releaseImages(draft.images.filter((image) => !failed.includes(image)));
+            if (failed.length > 0) {
+                // L'annonce existe déjà : le formulaire passe en modification (id rempli) pour
+                // qu'un nouvel essai ne crée pas de doublon, et ne garde que les images ratées.
+                setDraft({ ...draft, id: savedId, images: failed });
+                setError(
+                    "L'annonce est enregistrée, mais " + failed.length +
+                    " image(s) n'ont pas pu être envoyées. Réessaie, ou retire-les.",
+                );
+                return;
             }
             setDraft(null);
         } catch {
@@ -440,11 +529,27 @@ export function MesAnnonces() {
                         <Button type="submit" icon="check" disabled={saving}>
                             {saving ? "Enregistrement…" : "Enregistrer"}
                         </Button>
+                        <Button
+                            variant="secondary"
+                            icon="visibility"
+                            onClick={(event) => setPreviewRect(event.currentTarget.getBoundingClientRect())}
+                        >
+                            Aperçu
+                        </Button>
                         <Button variant="secondary" onClick={cancel}>
                             Annuler
                         </Button>
                     </div>
                 </form>
+
+                {previewRect && (
+                    <AnnonceModal
+                        annonce={draftToAnnonce(draft, annonces.find((a) => a.id === draft.id)?.imageUrls[0])}
+                        accent={DEFAULT_ACCENT}
+                        originRect={previewRect}
+                        onClose={() => setPreviewRect(null)}
+                    />
+                )}
             </div>
         );
     }

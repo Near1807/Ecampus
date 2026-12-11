@@ -1,7 +1,17 @@
-import { useRef, type KeyboardEvent, type MouseEvent } from 'react'
-import type { Annonce } from '../types/annonce'
+import { useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
+import type { Annonce, NiveauPriorite } from '../types/annonce'
 import type { Slot } from '../layout/slot'
-import { resolveCard } from './cards/registry'
+import { resolveCard, templateCodeOf } from './cards/registry'
+import { withDerivedDetails } from '../utils/derivedDetails'
+
+/** Taille et place de la photo selon l'importance : plus l'annonce est importante, plus la photo est grande. */
+const PHOTO_STYLE: Record<NiveauPriorite, CSSProperties> = {
+  // Vignette qui dépasse du coin.
+  STANDARD: { top: -8, right: -8, width: 80, height: 80, padding: '4px 4px 10px', rotate: '4deg' },
+  // En bas à droite, à l'intérieur de la carte, pour ne pas cacher le titre.
+  HAUTE_PRIORITE: { bottom: 16, right: 16, width: '30%', maxWidth: 180, aspectRatio: '4 / 3', padding: '6px 6px 16px', rotate: '3deg' },
+  A_LA_UNE: { bottom: 18, right: 18, width: '40%', maxWidth: 280, aspectRatio: '4 / 3', padding: '8px 8px 22px', rotate: '2.5deg' },
+}
 
 /** Appelée au clic sur une annonce, avec la position de sa carte (pour animer l'agrandissement). */
 export type OpenHandler = (annonce: Annonce, rect: DOMRect) => void
@@ -21,6 +31,8 @@ interface BoardItemProps {
 /** Place une annonce sur la grille : position, inclinaison, atténuation, clic ; puis délègue à la carte du template. */
 export function BoardItem({ slot, annonce, accent, tilt, dimmed = false, onOpen }: BoardItemProps) {
   const Card = resolveCard(annonce)
+  // Le template Polaroid affiche déjà la photo lui-même : pas de miniature en coin pour lui.
+  const cornerImage = templateCodeOf(annonce) === 'POLAROID' ? undefined : annonce.details?.imageUrl
   const ref = useRef<HTMLDivElement>(null)
 
   const open = () => {
@@ -61,7 +73,26 @@ export function BoardItem({ slot, annonce, accent, tilt, dimmed = false, onOpen 
         transition: 'opacity .35s ease, filter .35s ease, transform .35s ease',
       }}
     >
-      <Card annonce={annonce} accent={accent} density={slot.density} variant={slot.variant} />
+      <Card annonce={withDerivedDetails(annonce)} accent={accent} density={slot.density} variant={slot.variant} />
+      {/* Photo de l'annonce épinglée en coin, comme un mini-polaroid. */}
+      {cornerImage && (
+        <img
+          src={cornerImage}
+          alt=""
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            // Taille, place et inclinaison selon l'importance. L'inclinaison passe par `rotate`
+            // (et non `transform`) : le soulèvement au survol (index.css) s'applique aussi à la photo.
+            ...PHOTO_STYLE[annonce.niveauPriorite],
+            objectFit: 'cover',
+            background: '#FBFAF6',
+            boxShadow: '0 8px 14px -6px rgba(40,20,5,.55)',
+            pointerEvents: 'none', // le clic passe à travers et ouvre toujours la fiche
+            zIndex: 2,
+          }}
+        />
+      )}
     </div>
   )
 }

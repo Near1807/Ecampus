@@ -19,7 +19,8 @@ export function Polaroid({ annonce, density }: CardProps) {
         )}
         <h2 style={{ margin: 0, padding: lg ? '0 4px' : '0 3px', fontFamily: FRAUNCES, fontStyle: 'italic', fontWeight: 500, fontSize: lg ? 15 : 14, lineHeight: 1.25 }}>{annonce.titre}</h2>
         <p style={{ margin: 'auto 0 0', padding: lg ? '0 4px' : '0 3px', fontFamily: MONO, fontSize: lg ? 10.5 : 10, letterSpacing: '.04em', textTransform: 'uppercase', color: '#5E5648' }}>
-          {lg ? `${d.kicker} · ${d.lieu}` : `${d.lieu} · ${d.quand}`}
+          {/* Seulement les morceaux connus : le lieu, par exemple, n'existe pas dans l'API. */}
+          {(lg ? [d.kicker, d.lieu] : [d.lieu, d.quand]).filter(Boolean).join(' · ')}
         </p>
       </article>
     </div>
