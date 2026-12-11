@@ -13,6 +13,7 @@ import be.ecampus.ecampusbackend.common.ValidationStatus;
 import be.ecampus.ecampusbackend.service.UserService;
 
 
+import be.ecampus.ecampusbackend.dto.AnnonceDtos.ContactAuteur;
 import be.ecampus.ecampusbackend.model.Annonce;
 import be.ecampus.ecampusbackend.service.AnnonceService;
 
@@ -80,6 +81,13 @@ public class AnnonceController {
         annonceService.deleteAnnonce(id, authentication);
     }
 
+    /** Mail de l'auteur d'un objet trouvé ou à donner validé (connecté uniquement). */
+    @GetMapping("/{id}/contact")
+    @PreAuthorize("isAuthenticated()")
+    public ContactAuteur getContactAuteur(@PathVariable UUID id) {
+        return annonceService.getContactAuteur(id);
+    }
+
     @GetMapping("/valide")
     public List<Annonce> getAllValideAnnonces() {
         return annonceService.getAllValideAnnonces();
@@ -117,6 +125,13 @@ public class AnnonceController {
             Authentication authentication) {
 
         return annonceService.declinerAnnonce(id, authentication);
+    }
+
+    /** Remet une annonce validée ou refusée en attente (admin uniquement). */
+    @PatchMapping("/{id}/remettre-en-attente")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
+    public Annonce remettreEnAttente(@PathVariable UUID id, Authentication authentication) {
+        return annonceService.remettreEnAttente(id, authentication);
     }
 
     @GetMapping("/me")

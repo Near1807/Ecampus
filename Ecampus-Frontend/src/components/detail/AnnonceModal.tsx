@@ -8,6 +8,7 @@ import { downloadIcs } from '../../utils/ics'
 import { templateCodeOf } from '../cards/registry'
 import { Pin } from '../ui/Pin'
 import { Tag } from '../ui/Tag'
+import { ContactAuthorButton } from './ContactAuthorButton'
 import { heroTone } from './heroTone'
 import { useDialogBehavior } from './useDialogBehavior'
 
@@ -358,10 +359,12 @@ export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: 
         {/* ---------- Actions ---------- */}
         <div style={{ flex: '0 0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: `14px ${PAD_X}`, borderTop: `1px solid ${RULE}`, background: PAPER }}>
           {d.ctaLabel && (
-            <a href={d.ctaHref ?? '#'} style={{ ...button, background: accent, color: CREAM }}>
+            <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ ...button, background: accent, color: CREAM }}>
               {d.ctaLabel}
             </a>
           )}
+          {/* Objet trouvé / à donner : écrire à l'auteur (le bouton se masque tout seul sinon). */}
+          <ContactAuthorButton annonce={annonce} style={{ ...button, background: accent, color: CREAM }} />
           {annonce.eventDate && (
             <button type="button" onClick={() => downloadIcs(annonce)} style={{ ...button, background: 'transparent', color: INK, border: `1px solid ${INK}` }}>
               Ajouter au calendrier

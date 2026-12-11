@@ -97,5 +97,7 @@ export interface Annonce {
   createdAt: string
   expiresAt?: string | null
   eventDate?: string | null
+  /** Lien facultatif (inscription, site…), http(s) uniquement. */
+  lien?: string | null
   details?: AnnonceDetails
 }

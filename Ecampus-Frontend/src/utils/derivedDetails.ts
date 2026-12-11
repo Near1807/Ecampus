@@ -24,6 +24,8 @@ export function withDerivedDetails(annonce: Annonce): Annonce {
     quand: SHORT.format(event ?? new Date(annonce.createdAt)),
     ...(event && { dateLabel: LONG.format(event), dateShort: MONTH.format(event) }),
     ...(limit && { deadline: dayDotMonth(limit), deadlineYear: String(limit.getFullYear()) }),
+    // Le lien de l'annonce devient le bouton des cartes et de la fiche détaillée.
+    ...(annonce.lien && { ctaHref: annonce.lien, ctaLabel: 'En savoir plus →', ctaLabelCourt: 'Voir →' }),
   }
   return { ...annonce, details: { ...derived, ...annonce.details } }
 }

@@ -70,6 +70,10 @@ public class Annonce {
     @Column(name = "event_date")
     private Instant eventDate;
 
+    /** Lien facultatif (inscription, site…), http ou https uniquement. */
+    @Column(name = "lien", length = 2048)
+    private String lien;
+
     protected Annonce() {
     }
 
@@ -151,6 +155,10 @@ public class Annonce {
         return eventDate;
     }
     public void setEventDate(Instant eventDate) {this.eventDate = eventDate;}
+
+    public String getLien() {return lien;}
+
+    public void setLien(String lien) {this.lien = lien;}
 
     public void setCategorie(Categorie categorie) {this.categorie = categorie;}
     public void setTitre(String titre) {this.titre = titre;}

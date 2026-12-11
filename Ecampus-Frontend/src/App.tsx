@@ -8,6 +8,7 @@ import { MesAnnonces } from "./Mes-Annonces/Mes-Annonces.tsx";
 import { Register } from "./Register/Register.tsx";
 import { ForgotPassword } from "./Forgotten-Password/Forgotten-Password.tsx";
 import { Administration } from "./Administration/Administration.tsx";
+import { Utilisateurs } from "./Utilisateurs/Utilisateurs.tsx";
 import { RequireAdmin } from "./auth/RequireAdmin.tsx";
 import { RequireAuth } from "./auth/RequireAuth.tsx";
 
@@ -29,6 +30,7 @@ export default function App() {
         </Route>
         <Route element={<RequireAdmin />}>
           <Route path="/administration" element={<Administration />} />
+          <Route path="/utilisateurs" element={<Utilisateurs />} />
         </Route>
       </Route>
       <Route path="/forgotten-password" element={<ForgotPassword />} />
