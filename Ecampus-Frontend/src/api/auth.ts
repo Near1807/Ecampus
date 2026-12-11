@@ -3,7 +3,11 @@
  *
  * Le jeton d'accès (JWT) est gardé dans sessionStorage : il disparaît à la fermeture de
  * l'onglet. Il est envoyé dans l'en-tête "Authorization: Bearer <jeton>" par authFetch.
+ *
+ * Les appels passent par trackedFetch : un serveur lent à se réveiller affiche un message d'attente.
  */
+
+import { trackedFetch } from "./serverStatus";
 
 const TOKEN_KEY = "ecampus.accessToken";
 
@@ -76,7 +80,7 @@ function keepToken(data: LoginResponse): LoginResponse {
  */
 export async function login(mail: string, password: string): Promise<LoginResponse> {
   logout();
-  const res = await fetch("/api/auth/login", {
+  const res = await trackedFetch("/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mail, password }),
@@ -87,7 +91,7 @@ export async function login(mail: string, password: string): Promise<LoginRespon
 
 /** Étape 2 du login (2FA) : échange le jeton de challenge et le code contre un jeton d'accès. */
 export async function verify2fa(challengeToken: string, code: string): Promise<LoginResponse> {
-  const res = await fetch("/api/auth/2fa/verify", {
+  const res = await trackedFetch("/api/auth/2fa/verify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ challengeToken, code }),
@@ -116,7 +120,7 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
 
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(input, { ...init, headers });
+  const res = await trackedFetch(input, { ...init, headers });
 
   if (res.status === 401) {
     logout();
