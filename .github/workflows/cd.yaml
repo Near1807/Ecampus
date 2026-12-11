@@ -1,0 +1,202 @@
+name: CD
+
+# Déploiement de production à chaque push (merge) sur main :
+#   CI → migrations (Supabase) → backend (GHCR + Render) → frontend (Cloudflare Pages)
+# Chaque étape ne démarre que si la précédente a réussi.
+# Comptes, secrets et variables à créer : Docs-Ecampus/Deploiement.md.
+
+on:
+  push:
+    branches: [main]
+
+# Un seul déploiement à la fois, et un déploiement commencé n'est jamais interrompu.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yaml
+    # Le workflow appelé ne peut pas avoir plus de droits que ceux donnés ici.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+
+  migrations:
+    name: Migrations (Supabase)
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Vérifier les secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Secret SUPABASE_DB_URL manquant (voir Docs-Ecampus/Deploiement.md)"
+            exit 1
+          fi
+
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+
+      - name: Installer Node 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # La CLI Supabase est une dépendance du package.json racine : même version qu'en local.
+      - name: Installer la CLI Supabase
+        run: npm ci
+
+      # N'applique que les migrations absentes de l'historique de la base (pas seed.sql).
+      # --yes : la CLI demande sinon une confirmation avant de modifier une base hébergée.
+      - name: Appliquer les nouvelles migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: npx supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+  backend:
+    name: Backend (GHCR + Render)
+    needs: migrations
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: write # envoyer l'image sur GHCR
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+
+      # GHCR exige un nom en minuscules (Near1807 → near1807).
+      - name: Nom de l'image
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ecampus-backend" >> "$GITHUB_ENV"
+
+      - name: Se connecter à GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # Buildx (pilote docker-container) : nécessaire pour le cache GHA.
+      - name: Installer Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Même cible et même cache (scope backend) que le job docker de la CI : seules
+      # les dernières couches changent. ECAMPUS_VERSION = commit, renvoyé par /api/health.
+      - name: Construire et envoyer l'image
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: docker-compose.yaml
+          targets: backend
+          push: true
+          set: |
+            backend.tags=${{ env.IMAGE }}:${{ github.sha }}
+            backend.tags=${{ env.IMAGE }}:latest
+            backend.args.ECAMPUS_VERSION=${{ github.sha }}
+            backend.labels.org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            backend.cache-from=type=gha,scope=backend
+            backend.cache-to=type=gha,mode=max,scope=backend
+
+      # Vérifié APRÈS l'envoi de l'image : au tout premier passage, le service Render
+      # n'existe pas encore (il a besoin de l'image pour être créé). Le job s'arrête ici,
+      # on crée le service, on ajoute les secrets, puis « Re-run failed jobs ».
+      - name: Vérifier la configuration Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          RENDER_BACKEND_URL: ${{ vars.RENDER_BACKEND_URL }}
+        run: |
+          for name in RENDER_DEPLOY_HOOK RENDER_BACKEND_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name manquant. L'image $IMAGE est publiée : créez le service Render, ajoutez les secrets, puis relancez ce job (voir Docs-Ecampus/Deploiement.md)"
+              exit 1
+            fi
+          done
+
+      # imgURL : l'image exacte à déployer (encodée pour l'URL). Sans ce paramètre,
+      # Render redéploierait le tag configuré dans le service.
+      - name: Déployer sur Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          IMG_URL=$(jq -rn --arg v "$IMAGE:$GITHUB_SHA" '$v|@uri')
+          curl -fsS -X POST -o /dev/null "$RENDER_DEPLOY_HOOK&imgURL=$IMG_URL"
+          echo "Déploiement Render demandé pour $IMAGE:$GITHUB_SHA"
+
+      # Pendant le déploiement, l'ancienne version répond encore 200 : on attend que
+      # /api/health renvoie le commit de CE déploiement (et que la base réponde).
+      - name: Attendre que Render serve la nouvelle version
+        env:
+          HEALTH_URL: ${{ vars.RENDER_BACKEND_URL }}/api/health
+        run: |
+          for i in $(seq 1 60); do
+            version=$(curl -fsS --max-time 20 "$HEALTH_URL" 2>/dev/null | jq -r '.version' 2>/dev/null || true)
+            if [ "$version" = "$GITHUB_SHA" ]; then
+              echo "Render sert la version $GITHUB_SHA, base joignable."
+              exit 0
+            fi
+            echo "Essai $i/60 : version servie = ${version:-aucune réponse}"
+            sleep 10
+          done
+          echo "::error::Après 10 minutes, Render ne sert pas la version $GITHUB_SHA (voir les logs Render)"
+          exit 1
+
+  frontend:
+    name: Frontend (Cloudflare Pages)
+    needs: backend
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: Ecampus-Frontend
+    steps:
+      - name: Vérifier les secrets et variables
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_PAGES_PROJECT; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name manquant (voir Docs-Ecampus/Deploiement.md)"
+              exit 1
+            fi
+          done
+
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+
+      - name: Installer Node 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Ecampus-Frontend/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      # Sans VITE_USE_MOCK=false, le front reste en mode démo (src/config/mock.ts) :
+      # il afficherait les données fictives au lieu d'appeler /api.
+      - name: Build
+        env:
+          VITE_USE_MOCK: "false"
+        run: npm run build
+
+      # Lancé depuis Ecampus-Frontend : wrangler envoie dist/ ET compile functions/
+      # (le relais /api/* vers Render). --branch=main : déploiement de production.
+      - name: Déployer sur Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: >-
+          npx --yes wrangler@4 pages deploy dist
+          --project-name="$CLOUDFLARE_PAGES_PROJECT"
+          --branch=main
+          --commit-hash="$GITHUB_SHA"
