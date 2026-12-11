@@ -165,6 +165,10 @@ public class AnnonceService {
                 admin.getId(),
                 "Votre annonce « " + annonce.getTitre() + " » a été supprimée par la modération.\n"
                         + "Motif : " + motif.trim());
+
+        // Suppression préalable des images (Storage + table images)
+        imageService.deleteAllByAnnonceId(id);
+        
         annonceRepository.delete(annonce);
     }
 

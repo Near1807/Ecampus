@@ -14,6 +14,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.inOrder;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.InOrder;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -705,7 +707,9 @@ class AnnonceServiceTest {
 
         annonceService.deleteAnnonce(id, authentication);
 
-        verify(annonceRepository).delete(annonce);
+        InOrder order = inOrder(imageService, annonceRepository);
+        order.verify(imageService).deleteAllByAnnonceId(id);
+        order.verify(annonceRepository).delete(annonce);
     }
 
     @Test
@@ -717,6 +721,7 @@ class AnnonceServiceTest {
         // La simple suppression est réservée à l'auteur : un admin passe par supprimerParAdmin.
         assertApiError(HttpStatus.FORBIDDEN, () -> annonceService.deleteAnnonce(id, authentication));
         verify(annonceRepository, never()).delete(any());
+        verify(imageService, never()).deleteAllByAnnonceId(any());
     }
 
     @Test
@@ -731,7 +736,9 @@ class AnnonceServiceTest {
 
         verify(messagerieService).ouvrirConversationPourAnnonce(
                 eq(id), eq(admin.getId()), contains("Motif : Contenu publicitaire interdit"));
-        verify(annonceRepository).delete(annonce);
+        InOrder order = inOrder(imageService, annonceRepository);
+        order.verify(imageService).deleteAllByAnnonceId(id);
+        order.verify(annonceRepository).delete(annonce);
     }
 
     @Test
@@ -742,6 +749,7 @@ class AnnonceServiceTest {
                 () -> annonceService.supprimerParAdmin(UUID.randomUUID(), "   ", authentication));
         verify(messagerieService, never()).ouvrirConversationPourAnnonce(any(), any(), anyString());
         verify(annonceRepository, never()).delete(any());
+        verify(imageService, never()).deleteAllByAnnonceId(any());
     }
 
     @Test
@@ -751,6 +759,7 @@ class AnnonceServiceTest {
         assertApiError(HttpStatus.FORBIDDEN,
                 () -> annonceService.supprimerParAdmin(UUID.randomUUID(), "Motif", authentication));
         verify(annonceRepository, never()).delete(any());
+        verify(imageService, never()).deleteAllByAnnonceId(any());
     }
 
     @Test
@@ -762,6 +771,7 @@ class AnnonceServiceTest {
 
         assertApiError(HttpStatus.FORBIDDEN, () -> annonceService.supprimerParAdmin(id, "Motif", authentication));
         verify(annonceRepository, never()).delete(any());
+        verify(imageService, never()).deleteAllByAnnonceId(any());
     }
 
     @Test
@@ -772,6 +782,7 @@ class AnnonceServiceTest {
 
         assertApiError(HttpStatus.FORBIDDEN, () -> annonceService.deleteAnnonce(id, authentication));
         verify(annonceRepository, never()).delete(any());
+        verify(imageService, never()).deleteAllByAnnonceId(any());
     }
 
     @Test
@@ -782,6 +793,7 @@ class AnnonceServiceTest {
 
         assertApiError(HttpStatus.NOT_FOUND, () -> annonceService.deleteAnnonce(id, authentication));
         verify(annonceRepository, never()).delete(any());
+        verify(imageService, never()).deleteAllByAnnonceId(any());
     }
 
     @Test
@@ -862,6 +874,20 @@ class AnnonceServiceTest {
         verify(annonceRepository).findByAuteurIdAndValidationStatus(
                 author.getId(), ValidationStatus.VALIDE
         );
+    }
+
+    @Test
+    void doesNotDeleteAnnonceWhenImageDeletionFails() {
+        UUID id = UUID.randomUUID();
+        User author = user(UserRole.USER);
+        Annonce annonce = annonceBy(author);
+        loggedInAs(author);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+        doThrow(new ApiException(HttpStatus.BAD_GATEWAY, "Erreur Storage"))
+                .when(imageService).deleteAllByAnnonceId(id);
+
+        assertApiError(HttpStatus.BAD_GATEWAY, () -> annonceService.deleteAnnonce(id, authentication));
+        verify(annonceRepository, never()).delete(any());
     }
 
     // ---------------------------------------------------------- pending annonces
