@@ -3,10 +3,9 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
-  # Phase 2 (quand cd.yml existera) : remplacer "push" ci-dessus par :
-  # workflow_call:
+  # Sur main, la CI n'est plus lancée par « push » : c'est cd.yaml qui l'appelle,
+  # en premier job, avant de déployer (sinon elle tournerait deux fois par merge).
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

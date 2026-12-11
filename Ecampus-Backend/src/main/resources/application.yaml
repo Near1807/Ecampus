@@ -12,6 +12,9 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:54322/postgres}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
     password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+    # En production, le « session pooler » gratuit de Supabase accepte peu de connexions.
+    hikari:
+      maximum-pool-size: 5
 
   jpa:
     hibernate:

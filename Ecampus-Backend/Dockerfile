@@ -20,6 +20,12 @@ RUN groupadd --system spring && useradd --system --gid spring spring
 
 COPY --from=build /app/target/*.jar app.jar
 
+# Commit Git de l'image, renvoyé par GET /api/health (champ "version").
+# Le pipeline CD le passe au build ; il vaut "dev" pour un build local.
+# Placé après la copie du JAR pour ne pas invalider le cache des étapes précédentes.
+ARG ECAMPUS_VERSION=dev
+ENV ECAMPUS_VERSION=${ECAMPUS_VERSION}
+
 USER spring
 
 EXPOSE 8080
