@@ -63,7 +63,7 @@ class AnnonceServiceTest {
     @InjectMocks
     private AnnonceService annonceService;
 
-    @InjectMocks
+    @Mock
     private final ImageService imageService;
 
     // ------------------------------------------------------------------ helpers
