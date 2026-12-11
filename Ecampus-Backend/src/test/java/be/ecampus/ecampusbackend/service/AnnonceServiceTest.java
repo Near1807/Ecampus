@@ -390,6 +390,57 @@ class AnnonceServiceTest {
         verify(annonceRepository, never()).save(any());
     }
 
+    // ------------------------------------------------------------------ author contact
+
+    @Test
+    void givesTheAuthorContactOfAValidatedFoundObject() {
+        UUID id = UUID.randomUUID();
+        User author = user(UserRole.USER);
+        Annonce annonce = new Annonce(author.getId(), Categorie.OBJET_TROUVE, "Clé USB", "Trouvée");
+        annonce.setValidationStatus(ValidationStatus.VALIDE);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+        when(userService.findUser(author.getId())).thenReturn(author);
+
+        var contact = annonceService.getContactAuteur(id);
+
+        assertEquals("First", contact.prenom());
+        assertEquals(author.getMail(), contact.mail());
+    }
+
+    @Test
+    void givesTheAuthorContactOfAValidatedObjectToGive() {
+        UUID id = UUID.randomUUID();
+        User author = user(UserRole.USER);
+        Annonce annonce = new Annonce(author.getId(), Categorie.OBJET_A_DONNER, "Veste", "À donner");
+        annonce.setValidationStatus(ValidationStatus.VALIDE);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+        when(userService.findUser(author.getId())).thenReturn(author);
+
+        assertEquals(author.getMail(), annonceService.getContactAuteur(id).mail());
+    }
+
+    @Test
+    void noContactForAnotherCategory() {
+        UUID id = UUID.randomUUID();
+        Annonce annonce = annonceBy(user(UserRole.USER)); // EVENEMENT
+        annonce.setValidationStatus(ValidationStatus.VALIDE);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+
+        assertApiError(HttpStatus.NOT_FOUND, () -> annonceService.getContactAuteur(id));
+        verify(userService, never()).findUser(any());
+    }
+
+    @Test
+    void noContactForAFoundObjectNotValidatedYet() {
+        UUID id = UUID.randomUUID();
+        User author = user(UserRole.USER);
+        Annonce annonce = new Annonce(author.getId(), Categorie.OBJET_TROUVE, "Clé USB", "Trouvée"); // EN_ATTENTE
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+
+        assertApiError(HttpStatus.NOT_FOUND, () -> annonceService.getContactAuteur(id));
+        verify(userService, never()).findUser(any());
+    }
+
     // ------------------------------------------------------------------ priority change
 
     @Test
@@ -448,6 +499,42 @@ class AnnonceServiceTest {
         Annonce result = annonceService.createAnnonce(request, authentication);
 
         assertEquals(NiveauPriorite.STANDARD, result.getNiveauPriorite());
+    }
+
+    // ------------------------------------------------------------------ link
+
+    @Test
+    void keepsAValidHttpsLink() {
+        loggedInAs(user(UserRole.USER));
+        Annonce request = annonceBy(user(UserRole.USER));
+        request.setLien("  https://ecam.be/inscription  ");
+        when(annonceRepository.save(any(Annonce.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Annonce result = annonceService.createAnnonce(request, authentication);
+
+        assertEquals("https://ecam.be/inscription", result.getLien());
+    }
+
+    @Test
+    void rejectsAJavascriptLink() {
+        loggedInAs(user(UserRole.USER));
+        Annonce request = annonceBy(user(UserRole.USER));
+        request.setLien("javascript:alert(1)");
+
+        assertApiError(HttpStatus.BAD_REQUEST, () -> annonceService.createAnnonce(request, authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
+    @Test
+    void blankLinkBecomesNull() {
+        loggedInAs(user(UserRole.USER));
+        Annonce request = annonceBy(user(UserRole.USER));
+        request.setLien("   ");
+        when(annonceRepository.save(any(Annonce.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Annonce result = annonceService.createAnnonce(request, authentication);
+
+        assertNull(result.getLien());
     }
 
     @Test
@@ -526,6 +613,65 @@ class AnnonceServiceTest {
         when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
 
         assertApiError(HttpStatus.BAD_REQUEST, () -> annonceService.declinerAnnonce(id, authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
+    // ------------------------------------------------------------------ back to pending
+
+    @Test
+    void adminPutsAValidatedAnnonceBackToPending() {
+        UUID id = UUID.randomUUID();
+        Annonce annonce = annonceBy(user(UserRole.USER));
+        annonce.setValidationStatus(ValidationStatus.VALIDE);
+        annonce.setNiveauPriorite(NiveauPriorite.A_LA_UNE);
+        annonce.setModerateurId(UUID.randomUUID());
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+        when(annonceRepository.save(annonce)).thenReturn(annonce);
+
+        Annonce result = annonceService.remettreEnAttente(id, authentication);
+
+        assertEquals(ValidationStatus.EN_ATTENTE, result.getValidationStatus());
+        assertEquals(NiveauPriorite.STANDARD, result.getNiveauPriorite());
+        assertNull(result.getModerateurId());
+        assertNull(result.getModeratedAt());
+    }
+
+    @Test
+    void adminPutsADeclinedAnnonceBackToPending() {
+        UUID id = UUID.randomUUID();
+        Annonce annonce = annonceBy(user(UserRole.USER));
+        annonce.setValidationStatus(ValidationStatus.DECLINE);
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+        when(annonceRepository.save(annonce)).thenReturn(annonce);
+
+        Annonce result = annonceService.remettreEnAttente(id, authentication);
+
+        assertEquals(ValidationStatus.EN_ATTENTE, result.getValidationStatus());
+    }
+
+    @Test
+    void cannotPutAPendingAnnonceBackToPending() {
+        UUID id = UUID.randomUUID();
+        Annonce annonce = annonceBy(user(UserRole.USER)); // EN_ATTENTE
+        loggedInAs(user(UserRole.ADMIN));
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+
+        assertApiError(HttpStatus.BAD_REQUEST, () -> annonceService.remettreEnAttente(id, authentication));
+        verify(annonceRepository, never()).save(any());
+    }
+
+    @Test
+    void adminCannotPutHisOwnAnnonceBackToPending() {
+        UUID id = UUID.randomUUID();
+        User admin = user(UserRole.ADMIN);
+        Annonce annonce = annonceBy(admin);
+        annonce.setValidationStatus(ValidationStatus.VALIDE);
+        loggedInAs(admin);
+        when(annonceRepository.findById(id)).thenReturn(Optional.of(annonce));
+
+        assertApiError(HttpStatus.FORBIDDEN, () -> annonceService.remettreEnAttente(id, authentication));
         verify(annonceRepository, never()).save(any());
     }
 

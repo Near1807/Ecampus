@@ -2,13 +2,17 @@ package be.ecampus.ecampusbackend.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import be.ecampus.ecampusbackend.common.Categorie;
+import be.ecampus.ecampusbackend.dto.AnnonceDtos.ContactAuteur;
 import be.ecampus.ecampusbackend.exception.ApiException;
 import be.ecampus.ecampusbackend.model.Annonce;
 import be.ecampus.ecampusbackend.model.User;
@@ -132,15 +136,11 @@ public class AnnonceService {
     public void deleteAnnonce(UUID id, Authentication authentication) {
         User actor = userService.currentUser(authentication);
         Annonce annonce = getAnnonceById(id);
-
         if (!annonce.getAuteurId().equals(actor.getId())) {
             throw ApiException.forbidden(
                     "Seul l'auteur peut supprimer cette annonce (un administrateur doit indiquer un motif)");
         }
-
-        // Suppression préalable des images (Storage + table images)
-        imageService.deleteAllByAnnonceId(id);
-
+        this.imageService.deleteAllByAnnonceId(id);
         annonceRepository.delete(annonce);
     }
 
@@ -173,6 +173,25 @@ public class AnnonceService {
     }
 
     /** Annonces du tableau : validées et pas encore expirées. */
+    /** Catégories dont l'auteur peut être contacté par mail (« C'est à moi ! », « Ça m'intéresse ! »). */
+    private static final Set<Categorie> CATEGORIES_CONTACTABLES =
+            EnumSet.of(Categorie.OBJET_TROUVE, Categorie.OBJET_A_DONNER);
+
+    /**
+     * Prénom et mail de l'auteur, seulement pour un objet trouvé ou à donner validé :
+     * on ne dévoile pas l'adresse des auteurs des autres annonces.
+     */
+    @Transactional(readOnly = true)
+    public ContactAuteur getContactAuteur(UUID id) {
+        Annonce annonce = getAnnonceById(id);
+        if (!CATEGORIES_CONTACTABLES.contains(annonce.getCategorie())
+                || annonce.getValidationStatus() != ValidationStatus.VALIDE) {
+            throw ApiException.notFound("Aucun contact disponible pour cette annonce");
+        }
+        User auteur = userService.findUser(annonce.getAuteurId());
+        return new ContactAuteur(auteur.getFirstname(), auteur.getMail());
+    }
+
     public List<Annonce> getAllValideAnnonces() {
         return annonceRepository.findNonExpirees(ValidationStatus.VALIDE, Instant.now());
     }
@@ -209,6 +228,24 @@ public class AnnonceService {
     public Annonce declinerAnnonce(UUID id, Authentication authentication) {
         // Une annonce refusée n'est pas affichée : son importance ne change pas.
         return moderate(id, authentication, ValidationStatus.DECLINE, null);
+    }
+
+    /**
+     * Remet une annonce validée ou refusée en attente : elle disparaît du tableau
+     * et repasse par la modération (l'importance sera choisie à nouveau).
+     */
+    @Transactional
+    public Annonce remettreEnAttente(UUID id, Authentication authentication) {
+        User admin = checkAdmin(authentication);
+        Annonce annonce = getAnnonceById(id);
+        if (annonce.getAuteurId().equals(admin.getId())) {
+            throw ApiException.forbidden("Un administrateur ne peut pas modérer sa propre annonce");
+        }
+        if (annonce.getValidationStatus() == ValidationStatus.EN_ATTENTE) {
+            throw ApiException.badRequest("Cette annonce est déjà en attente");
+        }
+        annonce.resetModeration();
+        return annonceRepository.save(annonce);
     }
 
     public List<Annonce> getAnnoncesByAuteur(
@@ -279,12 +316,26 @@ public class AnnonceService {
         return request.getTemplateId() != null ? request.getTemplateId() : 0;
     }
 
+    /** Lien vérifié : vide devient null, sinon il doit commencer par http(s):// (même règle que la base). */
+    private static String lienOf(Annonce request) {
+        String lien = request.getLien();
+        if (lien == null || lien.isBlank()) {
+            return null;
+        }
+        lien = lien.trim();
+        if (!lien.matches("(?i)^https?://\\S+$") || lien.length() > 2048) {
+            throw ApiException.badRequest("Le lien doit commencer par http:// ou https://");
+        }
+        return lien;
+    }
+
     /** Champs que l'auteur choisit librement (hors modération). */
     private static void copyContent(Annonce from, Annonce to) {
         to.setDescriptionCourte(from.getDescriptionCourte());
         to.setTemplateId(templateIdOf(from));
         to.setExpiresAt(expirationOf(from));
         to.setEventDate(from.getEventDate());
+        to.setLien(lienOf(from));
         // niveauPriorite n'est pas copié : seul un admin la choisit, à la validation.
     }
 

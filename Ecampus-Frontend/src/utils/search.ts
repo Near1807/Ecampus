@@ -15,3 +15,10 @@ export function matchesSearch(annonce: Annonce, query: string): boolean {
   return [annonce.titre, annonce.descriptionCourte ?? '', annonce.descriptionLongue]
     .some((field) => normalize(field).includes(q))
 }
+
+/** Vrai si la recherche apparaît dans un des textes (majuscules et accents ignorés). Recherche vide = vrai. */
+export function matchesText(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const q = normalize(query.trim())
+  if (q === '') return true
+  return fields.some((field) => normalize(field ?? '').includes(q))
+}

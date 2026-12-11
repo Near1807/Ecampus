@@ -1,14 +1,14 @@
-import { ANTON, FRAUNCES, MONO, gridBlue, pick } from "../../theme/tokens";
+import { FRAUNCES, MONO, gridBlue, pick } from "../../theme/tokens";
 import { Pin } from "../ui/Pin";
 import { Tag } from "../ui/Tag";
 import type { CardProps } from "./types";
 
-/** Template APPEL_PROJET — papier millimétré bleu avec date limite. */
+/** Template APPEL_PROJET — papier millimétré bleu. */
 export function AppelProjet({ annonce, density }: CardProps) {
   const d = annonce.details ?? {};
   const link = (size: number, extra = {}) => (
     <a
-      href={d.ctaHref ?? "#"}
+      href={d.ctaHref ?? "#"} target="_blank" rel="noopener noreferrer"
       style={{ fontFamily: MONO, fontSize: size, color: "#EAF1FF", ...extra }}
     >
       {density === "lg" ? d.ctaLabel : d.ctaLabelCourt}
@@ -107,40 +107,6 @@ export function AppelProjet({ annonce, density }: CardProps) {
             </p>
             {link(12.5, { marginTop: "auto" })}
           </div>
-          <div
-            style={{
-              flex: "0 0 116px",
-              border: "1px dashed rgba(234,241,255,.6)",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 4,
-              padding: 10,
-            }}
-          >
-            <span
-              style={{
-                fontFamily: MONO,
-                fontSize: 11,
-                letterSpacing: ".06em",
-                textTransform: "uppercase",
-                color: "rgba(234,241,255,.8)",
-              }}
-            ></span>
-            <span style={{ fontFamily: ANTON, fontSize: 44, lineHeight: 1 }}>
-              {d.deadline}
-            </span>
-            <span
-              style={{
-                fontFamily: MONO,
-                fontSize: 12,
-                color: "rgba(234,241,255,.8)",
-              }}
-            >
-              {d.deadlineYear}
-            </span>
-          </div>
         </div>
       </article>
     );
@@ -209,37 +175,7 @@ export function AppelProjet({ annonce, density }: CardProps) {
           >
             {annonce.descriptionCourte ?? annonce.descriptionLongue}
           </p>
-          <div
-            style={{
-              marginTop: "auto",
-              display: "flex",
-              alignItems: "flex-end",
-              justifyContent: "space-between",
-              gap: 12,
-              borderTop: "1px dashed rgba(234,241,255,.5)",
-              paddingTop: 8,
-            }}
-          >
-            <span style={{ display: "flex", flexDirection: "column" }}>
-              <span
-                style={{
-                  fontFamily: MONO,
-                  fontSize: 10,
-                  textTransform: "uppercase",
-                  letterSpacing: ".06em",
-                  color: "rgba(234,241,255,.8)",
-                }}
-              >
-                Dépôt avant le
-              </span>
-              <span
-                style={{ fontFamily: ANTON, fontSize: 30, lineHeight: 1.05 }}
-              >
-                {d.deadline}.{d.deadlineYear}
-              </span>
-            </span>
-            {link(12, { paddingBottom: 4 })}
-          </div>
+          {link(12, { marginTop: "auto" })}
         </div>
       </article>
     );
@@ -278,33 +214,8 @@ export function AppelProjet({ annonce, density }: CardProps) {
         >
           {annonce.titre}
         </h2>
-        <div
-          style={{
-            marginTop: "auto",
-            border: "1px dashed rgba(234,241,255,.6)",
-            padding: "8px 6px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 2,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: MONO,
-              fontSize: 9.5,
-              letterSpacing: ".06em",
-              textTransform: "uppercase",
-              color: "rgba(234,241,255,.8)",
-            }}
-          >
-            Dépôt avant le
-          </span>
-          <span style={{ fontFamily: ANTON, fontSize: 30, lineHeight: 1 }}>
-            {d.deadline}
-          </span>
-        </div>
-        {link(11.5)}
+        {/* En bas de la carte, comme avant (la case de date limite y était). */}
+        {link(11.5, { marginTop: "auto" })}
       </div>
     </article>
   );
