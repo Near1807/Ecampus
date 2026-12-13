@@ -68,16 +68,39 @@ public class ImageService {
             throw ApiException.badRequest("Impossible de lire le fichier envoyé");
         }
 
+
+        List<Image> anciennesImages = imageRepository.findByAnnonceIdOrderByCreatedAtAsc(annonceId);
+
         String storagePath = annonceId + "/" + UUID.randomUUID() + "." + extension;
         storageService.upload(storagePath, bytes, contentType);
 
+        Image saved;
         try {
-            Image saved = imageRepository.save(new Image(annonceId, storagePath));
-            return ImageResponse.from(saved, storageService.getPublicUrl(saved.getStoragePath()));
+            saved = imageRepository.save(new Image(annonceId, storagePath));
         } catch (RuntimeException ex) {
             storageService.delete(storagePath);
             throw ex;
         }
+
+        try {
+            for (Image ancienne : anciennesImages) {
+                storageService.delete(ancienne.getStoragePath());
+            }
+
+            imageRepository.deleteAll(anciennesImages);
+        } catch (RuntimeException ex) {
+            throw ex;
+        }
+        
+        if (annonce.getAuteurId().equals(actor.getId())) {
+            annonce.resetModeration();
+            annonceRepository.save(annonce);
+        }
+
+        return ImageResponse.from(
+                saved,
+                storageService.getPublicUrl(saved.getStoragePath())
+        );
     }
 
     @Transactional(readOnly = true)
