@@ -1,5 +1,8 @@
 package be.ecampus.ecampusbackend.service;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -9,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
@@ -31,6 +35,7 @@ import be.ecampus.ecampusbackend.model.User;
 public class TwoFactorService {
 
     static final Duration CODE_TTL = Duration.ofMinutes(5);
+    private static final String TEMPLATE_PATH = "templates/mail/two-factor-code.html";
 
     private final EmailService emailService;
     private final SecureRandom random = new SecureRandom();
@@ -39,8 +44,32 @@ public class TwoFactorService {
     private record PendingCode(String code, Instant expiresAt) {
     }
 
+    // Modele HTML du mail, charge une seule fois au demarrage ({{code}} et {{minutes}} sont remplaces).
+    private final String htmlTemplate;
+
     public TwoFactorService(EmailService emailService) {
         this.emailService = emailService;
+        this.htmlTemplate = loadTemplate();
+    }
+
+    private static String loadTemplate() {
+        try (InputStream in = new ClassPathResource(TEMPLATE_PATH).getInputStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Modele de mail introuvable : " + TEMPLATE_PATH, e);
+        }
+    }
+
+    String renderHtml(String code) {
+        return htmlTemplate
+                .replace("{{code}}", code)
+                .replace("{{minutes}}", String.valueOf(CODE_TTL.toMinutes()));
+    }
+
+    private static String renderText(String code) {
+        return "Votre code de connexion : " + code + "\n\n"
+                + "Il expire dans " + CODE_TTL.toMinutes() + " minutes.\n"
+                + "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.";
     }
 
     /** Une seconde vérification est-elle requise pour cet utilisateur ? */
@@ -53,10 +82,8 @@ public class TwoFactorService {
         String code = String.format("%06d", random.nextInt(1_000_000));
         codes.put(user.getId(), new PendingCode(code, Instant.now().plus(CODE_TTL)));
         try {
-            emailService.sendEmail(user.getMail(), "Votre code de connexion eCampus",
-                    "Votre code de connexion : " + code + "\n\n"
-                            + "Il expire dans " + CODE_TTL.toMinutes() + " minutes.\n"
-                            + "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.");
+            emailService.sendHtmlEmail(user.getMail(), "Votre code de connexion eCampus",
+                    renderHtml(code), renderText(code));
         } catch (MailException e) {
             codes.remove(user.getId());
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,

@@ -21,6 +21,11 @@ public class MailTestRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        // Avec Resend, le mail partirait vraiment vers une adresse inexistante : on l'ignore.
+        if (emailService.isResendEnabled()) {
+            log.info("Resend actif : mail de test SMTP ignore");
+            return;
+        }
         try {
             emailService.sendEmail("moi@test.be", "Test", "Ça marche !");
             log.info("Mail de test envoyé");
