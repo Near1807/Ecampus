@@ -8,6 +8,8 @@ interface MessageBubbleProps {
     author?: string;
     /** Time of the message, shown above the bubble next to the author. */
     time?: string;
+    /** Small text shown under the bubble, e.g. « Vu ». Optional. */
+    status?: string;
     /** Text of the message. */
     children: ReactNode;
 }
@@ -19,7 +21,7 @@ interface MessageBubbleProps {
  * @param props - Who wrote it, the header information and the text.
  * @returns A bubble with its header line.
  */
-export function MessageBubble({ own = false, author, time, children }: MessageBubbleProps) {
+export function MessageBubble({ own = false, author, time, status, children }: MessageBubbleProps) {
     const header = [author, time].filter(Boolean).join(" · ");
     const wrapper = own
         ? "flex max-w-xl flex-col items-end gap-1.5 self-end"
@@ -34,6 +36,7 @@ export function MessageBubble({ own = false, author, time, children }: MessageBu
             <div className={bubble}>
                 <Body>{children}</Body>
             </div>
+            {status && <span className="font-mono text-[12px] text-foreground/50">{status}</span>}
         </div>
     );
 }

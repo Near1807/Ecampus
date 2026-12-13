@@ -26,7 +26,7 @@ export function NoteJournal({ annonce, density }: CardProps) {
           {lg ? annonce.descriptionLongue : (annonce.descriptionCourte ?? annonce.descriptionLongue)}
         </p>
         {lg && d.ctaLabel && (
-          <a href={d.ctaHref ?? '#'} style={{ marginTop: 'auto', fontFamily: MONO, fontSize: 12, color: '#1D1A16' }}>{d.ctaLabel}</a>
+          <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', fontFamily: MONO, fontSize: 12, color: '#1D1A16' }}>{d.ctaLabel}</a>
         )}
       </div>
     </article>

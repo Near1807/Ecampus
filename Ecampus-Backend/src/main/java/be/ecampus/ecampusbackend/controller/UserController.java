@@ -44,7 +44,7 @@ import jakarta.validation.Valid;
  * | POST    | /api/users                   | ADMIN (USER), SUPERADMIN     |
  * | GET     | /api/users/{id}              | soi-même, ADMIN, SUPERADMIN  |
  * | PATCH   | /api/users/{id}/status       | ADMIN (sur USER), SUPERADMIN |
- * | PATCH   | /api/users/{id}/role         | SUPERADMIN                   |
+ * | PATCH   | /api/users/{id}/role         | ADMIN (USER→ADMIN), SUPERADMIN (USER↔ADMIN) |
  *
  * Les @PreAuthorize filtrent tôt sur le rôle du jeton ; le service revérifie
  * à partir du rôle stocké en base (source de vérité).
@@ -121,7 +121,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/role")
-    @PreAuthorize("hasRole('SUPERADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public UserResponse updateRole(Authentication authentication, @PathVariable UUID id,
                                    @Valid @RequestBody UpdateRoleRequest request) {
         return userService.updateRole(authentication, id, request.role());

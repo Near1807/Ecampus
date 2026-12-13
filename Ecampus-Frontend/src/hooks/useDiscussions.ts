@@ -10,6 +10,11 @@ export interface ChatMessage {
   author: string
   time: string
   content: string
+  /**
+   * true si le message a été lu (readAt rempli côté back).
+   * Pour mes messages : l'autre personne l'a vu. Pour les siens : je l'ai lu.
+   */
+  seen: boolean
 }
 
 /** A discussion between the administrator and the author of an announcement, ready to display. */
@@ -31,6 +36,7 @@ function toDiscussion(conv: ConversationDto, messages: MessageDto[], myId: strin
     author: m.auteurId === myId ? 'Vous' : other,
     time: formatMessageTime(m.createdAt),
     content: m.content,
+    seen: m.readAt !== null,
   }))
   return {
     id: conv.id,
@@ -50,11 +56,14 @@ export function useDiscussions() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notAuthenticated, setNotAuthenticated] = useState(false)
+  // Id de l'utilisateur connecté : nécessaire pour envoyer un message ou marquer comme lu.
+  const [meId, setMeId] = useState<string | null>(null)
 
   useEffect(() => {
     const ctrl = new AbortController()
     fetchMe(ctrl.signal)
       .then(async (me) => {
+        if (!ctrl.signal.aborted) setMeId(me.id)
         const convs = await fetchConversations(me.id, ctrl.signal)
         // Les messages de chaque conversation, tous en parallèle (pour l'aperçu dans la liste).
         return Promise.all(convs.map(async (c) => toDiscussion(c, await fetchMessages(c.id, ctrl.signal), me.id)))
@@ -73,5 +82,5 @@ export function useDiscussions() {
     return () => ctrl.abort()
   }, [])
 
-  return { discussions, setDiscussions, loading, error, notAuthenticated }
+  return { discussions, setDiscussions, loading, error, notAuthenticated, meId }
 }

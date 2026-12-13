@@ -57,6 +57,11 @@ export function templateCodeOf(annonce: Annonce): string {
   return annonce.templateCode ?? CODE_BY_ID[annonce.templateId] ?? 'STANDARD'
 }
 
+/** Vrai si le front sait dessiner ce template (un composant existe pour ce code). */
+export function hasCard(code: string): boolean {
+  return Object.hasOwn(CARD_BY_CODE, code)
+}
+
 export function resolveCard(annonce: Annonce): ComponentType<CardProps> {
   return CARD_BY_CODE[templateCodeOf(annonce)] ?? CARD_BY_CODE.STANDARD
 }

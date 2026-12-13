@@ -12,6 +12,9 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:54322/postgres}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
     password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+    # En production, le « session pooler » gratuit de Supabase accepte peu de connexions.
+    hikari:
+      maximum-pool-size: 5
 
   jpa:
     hibernate:
@@ -43,6 +46,10 @@ spring:
           starttls:
             enable: false
 
+  servlet:
+      multipart:
+        max-file-size: 10MB
+        max-request-size: 15MB
 
 # Envoi des mails via Resend (actif si ReSend_API est defini dans le .env, sinon SMTP/Mailpit).
 # L'expediteur doit appartenir au domaine verifie chez Resend.
@@ -77,3 +84,10 @@ springdoc :
     persist-authorization : true # Permettra a OPENAPI swagger UI de garde l'authorisation apres Authentification pour travailler.
     # grace au AUTHORIZE Le JWT token va etre inserer automatiquement dans les autres requetes pour que nous puissions tester les autre routes 
     # sans problemes
+
+supabase:
+  url: ${SUPABASE_URL:http://127.0.0.1:54321}
+  public-url: ${SUPABASE_PUBLIC_URL:${SUPABASE_URL:http://127.0.0.1:54321}}
+  service-key: ${SUPABASE_SERVICE_KEY:}
+  storage:
+    bucket: ${SUPABASE_STORAGE_BUCKET:annonces}

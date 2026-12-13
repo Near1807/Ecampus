@@ -70,6 +70,10 @@ public class Annonce {
     @Column(name = "event_date")
     private Instant eventDate;
 
+    /** Lien facultatif (inscription, site…), http ou https uniquement. */
+    @Column(name = "lien", length = 2048)
+    private String lien;
+
     protected Annonce() {
     }
 
@@ -152,6 +156,10 @@ public class Annonce {
     }
     public void setEventDate(Instant eventDate) {this.eventDate = eventDate;}
 
+    public String getLien() {return lien;}
+
+    public void setLien(String lien) {this.lien = lien;}
+
     public void setCategorie(Categorie categorie) {this.categorie = categorie;}
     public void setTitre(String titre) {this.titre = titre;}
     public void setDescriptionLongue(String descriptionLongue) {this.descriptionLongue = descriptionLongue;}
@@ -159,6 +167,8 @@ public class Annonce {
     /** Back to pending: no moderator, no moderation date (consistent with the CHECKs). */
     public void resetModeration() {
         this.validationStatus = ValidationStatus.EN_ATTENTE;
+        // L'importance sera choisie à nouveau par l'admin qui revalidera l'annonce.
+        this.niveauPriorite = NiveauPriorite.STANDARD;
         this.moderateurId = null;
         this.moderatedAt = null;
     }

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CATEGORY_LABELS, PRIORITY_LABELS } from '../../config/categories'
 import { ANTON, CREAM, FRAUNCES, MONO } from '../../theme/tokens'
@@ -8,6 +8,7 @@ import { downloadIcs } from '../../utils/ics'
 import { templateCodeOf } from '../cards/registry'
 import { Pin } from '../ui/Pin'
 import { Tag } from '../ui/Tag'
+import { ContactAuthorButton } from './ContactAuthorButton'
 import { heroTone } from './heroTone'
 import { useDialogBehavior } from './useDialogBehavior'
 
@@ -17,6 +18,8 @@ interface AnnonceModalProps {
   /** Position de la carte cliquée : la fiche s'agrandit depuis cet endroit. */
   originRect: DOMRect | null
   onClose: () => void
+  /** Optionnel : contenu ajouté en bas de la fiche (ex. outils de modération pour un admin). */
+  actions?: ReactNode
 }
 
 /* Couleurs de la partie « papier » de la fiche */
@@ -71,7 +74,7 @@ const button = {
 } as const
 
 /** Fiche détaillée d'une annonce : s'agrandit depuis la carte cliquée avec toutes les informations. */
-export function AnnonceModal({ annonce, accent, originRect, onClose }: AnnonceModalProps) {
+export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: AnnonceModalProps) {
   const d = annonce.details ?? {}
   const tone = heroTone(templateCodeOf(annonce), accent)
 
@@ -348,16 +351,20 @@ export function AnnonceModal({ annonce, accent, originRect, onClose }: AnnonceMo
             {meta.length > 0 && (
               <p style={{ margin: 0, fontFamily: MONO, fontSize: 11.5, lineHeight: 1.6, color: MUTED }}>{meta.join(' · ')}</p>
             )}
+
+            {actions}
           </div>
         </div>
 
         {/* ---------- Actions ---------- */}
         <div style={{ flex: '0 0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: `14px ${PAD_X}`, borderTop: `1px solid ${RULE}`, background: PAPER }}>
           {d.ctaLabel && (
-            <a href={d.ctaHref ?? '#'} style={{ ...button, background: accent, color: CREAM }}>
+            <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ ...button, background: accent, color: CREAM }}>
               {d.ctaLabel}
             </a>
           )}
+          {/* Objet trouvé / à donner : écrire à l'auteur (le bouton se masque tout seul sinon). */}
+          <ContactAuthorButton annonce={annonce} style={{ ...button, background: accent, color: CREAM }} />
           {annonce.eventDate && (
             <button type="button" onClick={() => downloadIcs(annonce)} style={{ ...button, background: 'transparent', color: INK, border: `1px solid ${INK}` }}>
               Ajouter au calendrier

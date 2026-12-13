@@ -29,6 +29,13 @@ export const CATEGORY_LABELS: Record<CategorieAffichage, string> = {
   JOURNAL: 'Journal',
 }
 
+/** Nom complet de chaque niveau d'importance (administration, Mes annonces), du moins au plus visible. */
+export const PRIORITY_NAMES: Record<NiveauPriorite, string> = {
+  STANDARD: 'Standard',
+  HAUTE_PRIORITE: 'Important',
+  A_LA_UNE: 'À la une',
+}
+
 /** Étiquette affichée selon le niveau de priorité (vide pour STANDARD). */
 export const PRIORITY_LABELS: Record<NiveauPriorite, string> = {
   A_LA_UNE: 'À la une',

@@ -1,15 +1,24 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { createAnnonce, deleteAnnonce, fetchMesAnnonces, updateAnnonce, type AnnonceInput } from "../api/annonces.ts";
+import { fetchImages, uploadImage } from "../api/images.ts";
+import { fetchTemplates } from "../api/templates.ts";
+import { hasCard } from "../components/cards/registry.ts";
+import type { Annonce, NiveauPriorite, ValidationStatus } from "../types/annonce.ts";
+import { PRIORITY_NAMES } from "../config/categories.ts";
 import { useLocation } from "react-router-dom";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
-import { IconButton } from "../components/IconButton.tsx";
 import { ImagePicker, releaseImages, type PickedImage } from "../components/ImagePicker.tsx";
 import { Input } from "../components/Input.tsx";
 import { Select } from "../components/Select.tsx";
 import { StatusBadge, type Status } from "../components/StatusBadge.tsx";
 import { Textarea } from "../components/Textarea.tsx";
 import { Body, Label, Small, Subtitle, Title } from "../components/Typography.tsx";
+import { AnnonceModal } from "../components/detail/AnnonceModal.tsx";
+import { DEFAULT_ACCENT } from "../theme/tokens.ts";
+import { withDerivedDetails } from "../utils/derivedDetails.ts";
+import { matchesText } from "../utils/search.ts";
 
 /** Categories accepted by the database (CHECK on annonces.categorie). */
 type Category =
@@ -29,8 +38,11 @@ const CATEGORIES: { value: Category; label: string }[] = [
     { value: "ANNONCE_ADMINISTRATION", label: "Annonce de l'administration" },
 ];
 
-/** Active templates (annonces.template_id). To be loaded from the API. The value is the id as text. */
-const TEMPLATES: { value: string; label: string }[] = [{ value: "0", label: "Standard" }];
+/** One choice of the template menu. The value is the id as text. */
+type TemplateOption = { value: string; label: string };
+
+/** Used until the API answers, or if it fails: STANDARD is always active (CHECK in the database). */
+const STANDARD_ONLY: TemplateOption[] = [{ value: "0", label: "Standard" }];
 
 /** Maximum length of annonces.titre (VARCHAR(255)). */
 const TITLE_MAX_LENGTH = 255;
@@ -44,23 +56,27 @@ const MAX_IMAGE_SIZE_MB = 5;
  * Dates are YYYY-MM-DD strings, except eventDate (YYYY-MM-DDTHH:mm). Empty string means "not set".
  */
 interface MyAnnonce {
-    id: number;
+    id: string;
     categorie: Category;
     templateId: number;
     titre: string;
     descriptionCourte: string;
     descriptionLongue: string;
     status: Status;
+    /** Importance choisie par l'admin à la validation (lecture seule pour l'auteur). */
+    niveauPriorite: NiveauPriorite;
     createdAt: string;
     eventDate: string;
     expiresAt: string;
+    /** Lien facultatif. Chaîne vide = pas de lien. */
+    lien: string;
     /** Addresses of the pictures already saved. */
     imageUrls: string[];
 }
 
 /** Content of the form: id is null while creating a new announcement. */
 interface Draft {
-    id: number | null;
+    id: string | null;
     categorie: Category;
     templateId: number;
     titre: string;
@@ -68,6 +84,8 @@ interface Draft {
     descriptionLongue: string;
     eventDate: string;
     expiresAt: string;
+    /** Lien facultatif. Chaîne vide = pas de lien. */
+    lien: string;
     /** Pictures chosen during this edit, not saved yet. */
     images: PickedImage[];
 }
@@ -81,42 +99,123 @@ const EMPTY_DRAFT: Draft = {
     descriptionLongue: "",
     eventDate: "",
     expiresAt: "",
+    lien: "",
     images: [],
 };
 
-/** Placeholder data, to be replaced by the API once the contract is defined. */
-const INITIAL_ANNONCES: MyAnnonce[] = [
-    {
-        id: 1,
-        categorie: "EVENEMENT",
-        templateId: 0,
-        titre: "Afterwork du cercle",
-        descriptionCourte: "Afterwork de rentrée, jeudi prochain.",
-        descriptionLongue: "Afterwork de rentrée du cercle à la Cafétéria principale, jusqu'à 23h30.",
-        status: "pending",
-        createdAt: "2026-11-16",
-        eventDate: "2026-12-04T18:00",
-        expiresAt: "2026-12-05",
-        imageUrls: [],
-    },
-    {
-        id: 2,
-        categorie: "OBJET_TROUVE",
-        templateId: 0,
-        titre: "Clé USB noire trouvée",
-        descriptionCourte: "Déposée à l'accueil du bâtiment B.",
-        descriptionLongue: "Clé USB noire trouvée dans l'auditoire 3, déposée à l'accueil du bâtiment B.",
-        status: "validated",
-        createdAt: "2026-11-10",
-        eventDate: "",
-        expiresAt: "",
-        imageUrls: [],
-    },
-];
+/** Statut du back → statut du badge. */
+const BADGE_STATUS: Record<ValidationStatus, Status> = {
+    EN_ATTENTE: "pending",
+    VALIDE: "validated",
+    DECLINE: "declined",
+};
+
+/**
+ * @param iso - Une date complète ISO (UTC), ou null.
+ * @returns La date en heure locale au format YYYY-MM-DDTHH:mm (celui des champs du formulaire), ou "".
+ */
+function toLocalInput(iso: string | null | undefined): string {
+    if (!iso) return "";
+    const date = new Date(iso);
+    // toISOString donne l'heure UTC : on la décale du fuseau horaire pour retrouver l'heure locale.
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Convertit une annonce du back au format de la page. */
+function fromApi(annonce: Annonce): MyAnnonce {
+    return {
+        id: annonce.id,
+        categorie: annonce.categorie as Category, // une annonce d'étudiant n'est jamais JOURNAL
+        templateId: annonce.templateId,
+        titre: annonce.titre,
+        descriptionCourte: annonce.descriptionCourte ?? "",
+        descriptionLongue: annonce.descriptionLongue,
+        status: BADGE_STATUS[annonce.validationStatus],
+        niveauPriorite: annonce.niveauPriorite,
+        createdAt: toLocalInput(annonce.createdAt).slice(0, 10),
+        eventDate: toLocalInput(annonce.eventDate),
+        expiresAt: toLocalInput(annonce.expiresAt).slice(0, 10),
+        lien: annonce.lien ?? "",
+        imageUrls: [], // remplies après coup avec fetchImages (le back ne les renvoie pas avec l'annonce)
+    };
+}
+
+/** Construit une annonce « comme sur le tableau » à partir du formulaire, pour l'aperçu. */
+function draftToAnnonce(draft: Draft, savedImageUrl: string | undefined): Annonce {
+    const imageUrl = draft.images[0]?.previewUrl ?? savedImageUrl;
+    return {
+        id: draft.id ?? "apercu",
+        categorie: draft.categorie,
+        titre: draft.titre.trim() || "Titre de l'annonce",
+        descriptionCourte: draft.descriptionCourte.trim() || null,
+        descriptionLongue: draft.descriptionLongue.trim() || "Description de l'annonce",
+        niveauPriorite: "STANDARD", // l'importance est choisie par l'admin à la validation
+        validationStatus: "EN_ATTENTE",
+        templateId: draft.templateId,
+        createdAt: new Date().toISOString(),
+        eventDate: draft.eventDate !== "" ? new Date(draft.eventDate).toISOString() : null,
+        expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
+        lien: draft.lien.trim() || null,
+        details: imageUrl ? { imageUrl } : undefined,
+    };
+}
+
+/** Formulaire pré-rempli avec une annonce existante (pour la modifier ou l'afficher en aperçu). */
+function draftFrom(annonce: MyAnnonce): Draft {
+    return {
+        id: annonce.id,
+        categorie: annonce.categorie,
+        templateId: annonce.templateId,
+        titre: annonce.titre,
+        descriptionCourte: annonce.descriptionCourte,
+        descriptionLongue: annonce.descriptionLongue,
+        eventDate: annonce.eventDate,
+        expiresAt: annonce.expiresAt,
+        lien: annonce.lien,
+        images: [],
+    };
+}
+
+/** Statut du badge → statut du back (inverse de BADGE_STATUS). */
+const API_STATUS: Record<Status, ValidationStatus> = {
+    pending: "EN_ATTENTE",
+    validated: "VALIDE",
+    declined: "DECLINE",
+};
+
+/** Une de mes annonces, telle qu'elle apparaît au tableau (avec son vrai statut et son importance). */
+function myAnnonceToAnnonce(annonce: MyAnnonce): Annonce {
+    return {
+        ...draftToAnnonce(draftFrom(annonce), annonce.imageUrls[0]),
+        validationStatus: API_STATUS[annonce.status],
+        niveauPriorite: annonce.niveauPriorite,
+    };
+}
 
 /** @returns Today's date as a YYYY-MM-DD string. */
 function today(): string {
     return new Date().toISOString().slice(0, 10);
+}
+
+/** Durée d'affichage par défaut et maximale (mêmes règles que le back : 7 jours, un an). */
+const DEFAULT_EXPIRATION_DAYS = 7;
+const MAX_EXPIRATION_DAYS = 365;
+
+/**
+ * @param days - Number of days to add to today (0 = today).
+ * @returns That local date as a YYYY-MM-DD string (the format of the date field).
+ */
+function inDays(days: number): string {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** @returns An empty form for a new announcement, which expires in one week by default. */
+function newDraft(): Draft {
+    return { ...EMPTY_DRAFT, expiresAt: inDays(DEFAULT_EXPIRATION_DAYS) };
 }
 
 /**
@@ -139,14 +238,80 @@ function formatDateTime(dateTime: string): string {
  * My announcements page: the announcements of the current user, with a form to create or edit one.
  * The form only contains what the user decides; the author, the creation date, the moderation fields
  * and the priority are filled by the back-end.
- * Starting point: data is local and nothing is sent to the back-end yet.
+ * The list is loaded, created, edited and deleted through the API.
  *
  * @returns The list view, or the form view while an announcement is being written.
  */
 export function MesAnnonces() {
-    const [annonces, setAnnonces] = useState(INITIAL_ANNONCES);
+    const [annonces, setAnnonces] = useState<MyAnnonce[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState("");
+
+    // Choix du menu « Modèle d'affichage » : templates actifs en base ET dessinables par le front.
+    const [templateOptions, setTemplateOptions] = useState<TemplateOption[]>(STANDARD_ONLY);
+    useEffect(() => {
+        const ctrl = new AbortController();
+        fetchTemplates(ctrl.signal)
+            .then((templates) => {
+                const options = templates
+                    .filter((t) => hasCard(t.code))
+                    .map((t) => ({ value: String(t.id), label: t.nom }));
+                if (options.length > 0) setTemplateOptions(options);
+            })
+            .catch(() => {
+                // Pas grave : on garde « Standard », toujours disponible.
+            });
+        return () => ctrl.abort();
+    }, []);
+
+    // Au premier affichage : charge mes annonces depuis l'API (ou le mock), puis leurs images.
+    useEffect(() => {
+        const ctrl = new AbortController();
+
+        // Les images de chaque annonce, demandées en parallèle. Si celles d'une annonce
+        // ne se chargent pas, elle reste simplement sans image.
+        async function loadImages(data: Annonce[]) {
+            const urlsById = new Map<string, string[]>();
+            await Promise.all(
+                data.map(async (annonce) => {
+                    try {
+                        const images = await fetchImages(annonce.id, ctrl.signal);
+                        urlsById.set(annonce.id, images.map((image) => image.url));
+                    } catch {
+                        // Pas grave : l'annonce s'affiche sans image.
+                    }
+                }),
+            );
+            if (ctrl.signal.aborted) return;
+            // Mise à jour « fonctionnelle » (current => ...) : on part de la liste actuelle, pour ne pas
+            // effacer une annonce créée pendant le chargement des images.
+            setAnnonces((current) =>
+                current.map((annonce) => ({ ...annonce, imageUrls: urlsById.get(annonce.id) ?? annonce.imageUrls })),
+            );
+        }
+
+        fetchMesAnnonces(ctrl.signal)
+            .then((data) => {
+                setAnnonces(data.map(fromApi));
+                void loadImages(data); // pas de await : la liste s'affiche sans attendre les images
+            })
+            .catch((e: unknown) => {
+                if (!ctrl.signal.aborted) setLoadError(e instanceof Error ? e.message : "Erreur inconnue");
+            })
+            .finally(() => {
+                if (!ctrl.signal.aborted) setLoading(false);
+            });
+        return () => ctrl.abort();
+    }, []);
     const [draft, setDraft] = useState<Draft | null>(null);
     const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+    /** Position du bouton « Aperçu » quand l'aperçu est ouvert (pour l'animation), sinon null. */
+    const [previewRect, setPreviewRect] = useState<DOMRect | null>(null);
+    const [deleteError, setDeleteError] = useState("");
+    const [search, setSearch] = useState("");
+    /** Annonce de la liste ouverte en aperçu, avec la position du bouton (pour l'animation). */
+    const [listPreview, setListPreview] = useState<{ annonce: Annonce; rect: DOMRect } | null>(null);
     const location = useLocation();
     // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
     // On ouvre le formulaire une seule fois par clé (sinon il se rouvrirait après « Annuler »).
@@ -154,36 +319,32 @@ export function MesAnnonces() {
     if (location.state?.nouvelle && location.key !== handledKey) {
         setHandledKey(location.key);
         setError("");
-        setDraft((current) => current ?? EMPTY_DRAFT);
+        setDraft((current) => current ?? newDraft());
     }
 
     function startNew() {
         setError("");
-        setDraft(EMPTY_DRAFT);
+        setDraft(newDraft());
     }
 
     function startEdit(annonce: MyAnnonce) {
         setError("");
-        setDraft({
-            id: annonce.id,
-            categorie: annonce.categorie,
-            templateId: annonce.templateId,
-            titre: annonce.titre,
-            descriptionCourte: annonce.descriptionCourte,
-            descriptionLongue: annonce.descriptionLongue,
-            eventDate: annonce.eventDate,
-            expiresAt: annonce.expiresAt,
-            images: [],
-        });
+        setDraft(draftFrom(annonce));
     }
 
-    function handleDelete(annonce: MyAnnonce) {
+    async function handleDelete(annonce: MyAnnonce) {
         if (!window.confirm(`Supprimer l'annonce « ${annonce.titre} » ? Cette action est définitive.`)) {
             return;
         }
-        // Free the browser memory used by its pictures (local previews until the upload exists).
-        annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
-        setAnnonces(annonces.filter((a) => a.id !== annonce.id));
+        setDeleteError("");
+        try {
+            await deleteAnnonce(annonce.id);
+            // Libère la mémoire des aperçus d'images (locaux tant que l'upload n'existe pas).
+            annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
+            setAnnonces((current) => current.filter((a) => a.id !== annonce.id));
+        } catch {
+            setDeleteError(`L'annonce « ${annonce.titre} » n'a pas pu être supprimée. Réessaie plus tard.`);
+        }
     }
 
     function cancel() {
@@ -202,7 +363,28 @@ export function MesAnnonces() {
         setDraft({ ...draft, ...change });
     }
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    /**
+     * Envoie les images une par une (dans l'ordre choisi), sans s'arrêter à la première erreur.
+     * Renvoie les adresses publiques des images envoyées, et la liste des images qui ont échoué.
+     */
+    async function uploadAll(
+        annonceId: string,
+        images: PickedImage[],
+    ): Promise<{ urls: string[]; failed: PickedImage[] }> {
+        const urls: string[] = [];
+        const failed: PickedImage[] = [];
+        for (const image of images) {
+            try {
+                const uploaded = await uploadImage(annonceId, image.file);
+                urls.push(uploaded.url);
+            } catch {
+                failed.push(image);
+            }
+        }
+        return { urls, failed };
+    }
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (draft === null) {
             return;
@@ -217,42 +399,69 @@ export function MesAnnonces() {
             setError("La date d'expiration doit être après aujourd'hui.");
             return;
         }
-        const content = {
+        if (draft.expiresAt > inDays(MAX_EXPIRATION_DAYS)) {
+            setError("Une annonce peut rester affichée au maximum un an.");
+            return;
+        }
+        // Même règle que le back et la base : seuls les liens web sont acceptés.
+        if (draft.lien.trim() !== "" && !/^https?:\/\/\S+$/i.test(draft.lien.trim())) {
+            setError("Le lien doit commencer par http:// ou https://");
+            return;
+        }
+        const input: AnnonceInput = {
             categorie: draft.categorie,
             templateId: draft.templateId,
             titre: draft.titre.trim(),
-            descriptionCourte: draft.descriptionCourte.trim(),
+            descriptionCourte: draft.descriptionCourte.trim() || null,
             descriptionLongue: draft.descriptionLongue.trim(),
-            eventDate: draft.eventDate,
-            expiresAt: draft.expiresAt,
+            // Le champ est en heure locale : new Date() le lit comme tel, toISOString() le passe en UTC.
+            eventDate: draft.eventDate !== "" ? new Date(draft.eventDate).toISOString() : null,
+            // L'annonce expire à la fin de la journée choisie.
+            expiresAt: draft.expiresAt !== "" ? new Date(`${draft.expiresAt}T23:59:59`).toISOString() : null,
+            lien: draft.lien.trim() || null,
         };
-        // The previews stay valid after saving: they are the only copy of the pictures until the upload exists.
-        const newImageUrls = draft.images.map((image) => image.previewUrl);
-        if (draft.id === null) {
-            const created: MyAnnonce = {
-                id: Date.now(),
-                ...content,
-                status: "pending",
-                createdAt: today(),
-                imageUrls: newImageUrls,
-            };
-            setAnnonces([created, ...annonces]);
-        } else {
-            setAnnonces(
-                annonces.map((annonce) =>
-                    annonce.id === draft.id
-                        ? {
-                              ...annonce,
-                              ...content,
-                              imageUrls: [...annonce.imageUrls, ...newImageUrls],
-                              status: "pending",
-                          }
-                        : annonce,
-                ),
-            );
-        }
+        setSaving(true);
         setError("");
-        setDraft(null);
+        try {
+            let savedId: string;
+            let failed: PickedImage[];
+            if (draft.id === null) {
+                const created = await createAnnonce(input);
+                const result = await uploadAll(created.id, draft.images);
+                savedId = created.id;
+                failed = result.failed;
+                setAnnonces([{ ...fromApi(created), imageUrls: result.urls }, ...annonces]);
+            } else {
+                const updated = await updateAnnonce(draft.id, input);
+                const result = await uploadAll(updated.id, draft.images);
+                savedId = updated.id;
+                failed = result.failed;
+                setAnnonces(
+                    annonces.map((annonce) =>
+                        annonce.id === draft.id
+                            ? { ...fromApi(updated), imageUrls: [...annonce.imageUrls, ...result.urls] }
+                            : annonce,
+                    ),
+                );
+            }
+            // Les images envoyées sont dans le bucket : leurs aperçus locaux ne servent plus.
+            releaseImages(draft.images.filter((image) => !failed.includes(image)));
+            if (failed.length > 0) {
+                // L'annonce existe déjà : le formulaire passe en modification (id rempli) pour
+                // qu'un nouvel essai ne crée pas de doublon, et ne garde que les images ratées.
+                setDraft({ ...draft, id: savedId, images: failed });
+                setError(
+                    "L'annonce est enregistrée, mais " + failed.length +
+                    " image(s) n'ont pas pu être envoyées. Réessaie, ou retire-les.",
+                );
+                return;
+            }
+            setDraft(null);
+        } catch {
+            setError("L'annonce n'a pas pu être enregistrée. Réessaie plus tard.");
+        } finally {
+            setSaving(false);
+        }
     }
 
     if (draft !== null) {
@@ -280,7 +489,16 @@ export function MesAnnonces() {
                         <Select
                             label="Modèle d'affichage"
                             value={String(draft.templateId)}
-                            options={TEMPLATES}
+                            options={
+                                // Annonce existante dont le template a été désactivé : on le signale
+                                // au lieu d'afficher un autre choix (le back refuserait l'enregistrement).
+                                templateOptions.some((o) => o.value === String(draft.templateId))
+                                    ? templateOptions
+                                    : [
+                                          { value: String(draft.templateId), label: "Modèle désactivé : choisis-en un autre" },
+                                          ...templateOptions,
+                                      ]
+                            }
                             onChange={(templateId) => updateDraft({ templateId: Number(templateId) })}
                         />
                     </div>
@@ -322,10 +540,22 @@ export function MesAnnonces() {
                         />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label color="muted">Date d'expiration (facultative)</Label>
+                        <Label color="muted">Lien (facultatif)</Label>
+                        <Input
+                            label="Lien"
+                            type="url"
+                            placeholder="https://…"
+                            value={draft.lien}
+                            onChange={(lien) => updateDraft({ lien })}
+                        />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <Label color="muted">Date d'expiration (1 an maximum, une semaine si vide)</Label>
                         <Input
                             label="Date d'expiration"
                             type="date"
+                            min={inDays(1)}
+                            max={inDays(MAX_EXPIRATION_DAYS)}
                             value={draft.expiresAt}
                             onChange={(expiresAt) => updateDraft({ expiresAt })}
                         />
@@ -345,16 +575,49 @@ export function MesAnnonces() {
                     {error !== "" && <ErrorMessage>{error}</ErrorMessage>}
 
                     <div className="flex flex-wrap gap-3">
-                        <Button type="submit" icon="check">
-                            Enregistrer
+                        <Button type="submit" icon="check" disabled={saving}>
+                            {saving ? "Enregistrement…" : "Enregistrer"}
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            icon="visibility"
+                            onClick={(event) => setPreviewRect(event.currentTarget.getBoundingClientRect())}
+                        >
+                            Aperçu
                         </Button>
                         <Button variant="secondary" onClick={cancel}>
                             Annuler
                         </Button>
                     </div>
                 </form>
+
+                {previewRect && (
+                    <AnnonceModal
+                        annonce={withDerivedDetails(draftToAnnonce(draft, annonces.find((a) => a.id === draft.id)?.imageUrls[0]))}
+                        accent={DEFAULT_ACCENT}
+                        originRect={previewRect}
+                        onClose={() => setPreviewRect(null)}
+                    />
+                )}
             </div>
         );
+    }
+
+    const visibles = annonces.filter((annonce) =>
+        matchesText(search, annonce.titre, annonce.descriptionCourte, annonce.descriptionLongue),
+    );
+
+    /** Ligne d'infos d'une carte : dates et importance, séparées par « · ». */
+    function metaOf(annonce: MyAnnonce): string {
+        return [
+            `Créée le ${formatDate(annonce.createdAt)}`,
+            annonce.expiresAt !== "" ? `Expire le ${formatDate(annonce.expiresAt)}` : null,
+            annonce.eventDate !== "" ? `Événement : ${formatDateTime(annonce.eventDate)}` : null,
+            // Choisie par l'admin qui a validé l'annonce.
+            annonce.status === "validated" ? `Importance : ${PRIORITY_NAMES[annonce.niveauPriorite]}` : null,
+        ]
+            .filter(Boolean)
+            .join(" · ");
     }
 
     return (
@@ -366,41 +629,90 @@ export function MesAnnonces() {
                 </Button>
             </div>
 
-            {annonces.length === 0 ? (
+            <Input
+                label="Rechercher dans mes annonces"
+                type="search"
+                icon="search"
+                placeholder="Titre ou description…"
+                value={search}
+                onChange={setSearch}
+            />
+
+            {deleteError !== "" && <ErrorMessage>{deleteError}</ErrorMessage>}
+
+            {loading ? (
+                <Body color="muted">Chargement de tes annonces…</Body>
+            ) : loadError !== "" ? (
+                <ErrorMessage>Impossible de charger tes annonces ({loadError}).</ErrorMessage>
+            ) : annonces.length === 0 ? (
                 <Body color="muted">Tu n'as pas encore d'annonce.</Body>
+            ) : visibles.length === 0 ? (
+                <Body color="muted">Aucune annonce ne correspond à ta recherche.</Body>
             ) : (
-                <div className="grid gap-4 sm:grid-cols-2">
-                    {annonces.map((annonce) => (
+                <div className="flex flex-col gap-4">
+                    {visibles.map((annonce) => (
                         <Card key={annonce.id} variant="dark">
-                            {annonce.imageUrls.length > 0 && (
-                                <img
-                                    src={annonce.imageUrls[0]}
-                                    alt=""
-                                    className="aspect-video w-full rounded-sm object-cover"
-                                />
-                            )}
+                            {/* En-tête : catégorie à gauche, statut à droite (comme les pages de gestion). */}
                             <div className="flex items-center justify-between gap-3">
                                 <Label color="primary">
                                     {CATEGORIES.find((category) => category.value === annonce.categorie)?.label}
                                 </Label>
                                 <StatusBadge status={annonce.status} />
                             </div>
-                            <Subtitle>{annonce.titre}</Subtitle>
-                            {annonce.descriptionCourte !== "" && <Body color="muted">{annonce.descriptionCourte}</Body>}
-                            {annonce.eventDate !== "" && <Small>Événement : {formatDateTime(annonce.eventDate)}</Small>}
-                            <div className="flex items-center justify-between gap-3">
-                                <Small color="muted">
-                                    Créée le {formatDate(annonce.createdAt)}
-                                    {annonce.expiresAt !== "" && " · Expire le " + formatDate(annonce.expiresAt)}
-                                </Small>
-                                <div className="flex gap-2">
-                                    <IconButton icon="edit" label="Modifier l'annonce" onClick={() => startEdit(annonce)} />
-                                    <IconButton icon="delete" label="Supprimer l'annonce" onClick={() => handleDelete(annonce)} />
+                            <div className="flex items-start gap-4">
+                                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                                    <Subtitle>{annonce.titre}</Subtitle>
+                                    {/* Même style que <Body color="muted">, limité à 3 lignes. */}
+                                    <p className="line-clamp-3 font-serif text-[16px] leading-[24px] text-foreground/70">
+                                        {annonce.descriptionCourte || annonce.descriptionLongue}
+                                    </p>
+                                </div>
+                                {annonce.imageUrls.length > 0 && (
+                                    <img
+                                        src={annonce.imageUrls[0]}
+                                        alt=""
+                                        className="h-24 w-24 shrink-0 rounded-sm object-cover"
+                                    />
+                                )}
+                            </div>
+                            <Small color="muted">{metaOf(annonce)}</Small>
+
+                            {/* Barre d'actions : aperçu à gauche, modifier / supprimer à droite. */}
+                            <div className="mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-foreground/10 pt-4">
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    icon="visibility"
+                                    onClick={(event) =>
+                                        setListPreview({
+                                            annonce: myAnnonceToAnnonce(annonce),
+                                            rect: event.currentTarget.getBoundingClientRect(),
+                                        })
+                                    }
+                                >
+                                    Aperçu
+                                </Button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button size="sm" variant="secondary" icon="delete" onClick={() => handleDelete(annonce)}>
+                                        Supprimer
+                                    </Button>
+                                    <Button size="sm" icon="edit" onClick={() => startEdit(annonce)}>
+                                        Modifier
+                                    </Button>
                                 </div>
                             </div>
                         </Card>
                     ))}
                 </div>
+            )}
+
+            {listPreview && (
+                <AnnonceModal
+                    annonce={withDerivedDetails(listPreview.annonce)}
+                    accent={DEFAULT_ACCENT}
+                    originRect={listPreview.rect}
+                    onClose={() => setListPreview(null)}
+                />
             )}
         </div>
     );

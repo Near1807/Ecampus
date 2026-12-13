@@ -8,7 +8,9 @@ import { MesAnnonces } from "./Mes-Annonces/Mes-Annonces.tsx";
 import { Register } from "./Register/Register.tsx";
 import { ForgotPassword } from "./Forgotten-Password/Forgotten-Password.tsx";
 import { Administration } from "./Administration/Administration.tsx";
+import { Utilisateurs } from "./Utilisateurs/Utilisateurs.tsx";
 import { RequireAdmin } from "./auth/RequireAdmin.tsx";
+import { RequireAuth } from "./auth/RequireAuth.tsx";
 
 /**
  * Declares the routes of the application: each path displays one page.
@@ -22,10 +24,13 @@ export default function App() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/" element={<Home />} />
-        <Route path="/conversations" element={<Conversations />} />
-        <Route path="/mes-annonces" element={<MesAnnonces />} />
+        <Route element={<RequireAuth />}>
+          <Route path="/conversations" element={<Conversations />} />
+          <Route path="/mes-annonces" element={<MesAnnonces />} />
+        </Route>
         <Route element={<RequireAdmin />}>
           <Route path="/administration" element={<Administration />} />
+          <Route path="/utilisateurs" element={<Utilisateurs />} />
         </Route>
       </Route>
       <Route path="/forgotten-password" element={<ForgotPassword />} />

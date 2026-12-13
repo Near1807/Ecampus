@@ -41,7 +41,7 @@ export function JournalUne({ annonce, density }: CardProps) {
           <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 11.5, lineHeight: 1.45 }}>
             {annonce.descriptionCourte ?? annonce.descriptionLongue}
           </p>
-          <a href={d.ctaHref ?? '#'} style={{ marginTop: 'auto', fontFamily: MONO, fontSize: 11.5, color: '#1D1A16' }}>Lire →</a>
+          <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', fontFamily: MONO, fontSize: 11.5, color: '#1D1A16' }}>Lire →</a>
         </div>
       </article>
     )
@@ -68,7 +68,7 @@ export function JournalUne({ annonce, density }: CardProps) {
           <Tag fontSize={lg ? 11 : 10.5} padding={lg ? '3px 8px' : '2px 7px'} border="1px solid #1D1A16">
             {lg || annonce.niveauPriorite === 'STANDARD' ? d.etiquette : 'Important'}
           </Tag>
-          <a href={d.ctaHref ?? '#'} style={{ fontFamily: MONO, fontSize: 12, color: '#1D1A16' }}>Lire l'article →</a>
+          <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ fontFamily: MONO, fontSize: 12, color: '#1D1A16' }}>Lire l'article →</a>
         </div>
       </div>
     </article>
