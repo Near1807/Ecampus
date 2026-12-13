@@ -3,6 +3,7 @@ package be.ecampus.ecampusbackend.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -129,6 +130,8 @@ class UserServiceTest {
         assertEquals("encoded", user.getPasswordHash());        // never the raw password
         assertEquals(UserRole.USER, user.getRole());
         assertEquals(UserStatus.ACTIF, user.getStatus());
+        assertTrue(user.isTwoFactorEnabled());                  // 2FA on by default
+        assertTrue(response.twoFactorEnabled());
         assertNull(user.getCreatedBy());
         assertNull(response.createdById());
     }
@@ -155,6 +158,7 @@ class UserServiceTest {
 
         assertEquals(UserRole.USER, response.role());
         assertEquals(admin.getId(), response.createdById());
+        assertTrue(response.twoFactorEnabled());                // 2FA on by default
     }
 
     @Test

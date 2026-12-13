@@ -169,8 +169,8 @@ public class UserService {
     }
 
     /**
-     * Crée et enregistre un compte.
-     * Utilisé aussi par le bootstrap du premier superadmin.
+     * Crée et enregistre un compte, avec la double authentification (code par mail) activée.
+     * Utilisé par l'inscription, la création par un admin et le bootstrap du premier superadmin.
      */
     @Transactional
     public User newUser(
@@ -202,7 +202,8 @@ public class UserService {
 
         user.setRole(role);
         user.setStatus(UserStatus.ACTIF);
-        user.setTwoFactorEnabled(false);
+        // 2FA par défaut : à chaque connexion, un code est envoyé par mail (TwoFactorService).
+        user.setTwoFactorEnabled(true);
         user.setCreatedBy(creator);
 
         return userRepository.save(user);
