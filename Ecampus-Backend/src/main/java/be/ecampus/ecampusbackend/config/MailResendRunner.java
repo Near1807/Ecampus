@@ -11,8 +11,7 @@ import org.springframework.stereotype.Component;
 /**
  * Envoie un mail de test via Resend au demarrage (profil dev uniquement).
  * Sans RESEND_TEST_TO dans le .env, le test est ignore.
- * Avec l'expediteur onboarding@resend.dev, Resend n'accepte comme destinataire
- * que l'adresse du compte Resend.
+ * L'expediteur est app.mail.resend-from (domaine verifie ecampus-new.be).
  */
 @Component
 @Profile("dev") // Ne tourne qu'en local

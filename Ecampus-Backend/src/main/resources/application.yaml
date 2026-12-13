@@ -51,6 +51,12 @@ spring:
         max-file-size: 10MB
         max-request-size: 15MB
 
+# Envoi des mails via Resend (actif si ReSend_API est defini dans le .env, sinon SMTP/Mailpit).
+# L'expediteur doit appartenir au domaine verifie chez Resend.
+app:
+  mail:
+    resend-from: ${RESEND_FROM:Ecampus <no-reply@ecampus-new.be>}
+
 # Bloc de premier niveau (pas sous "spring:"), sinon les propriétés ne sont jamais lues.
 # Aucun secret ici : les valeurs viennent des variables d'environnement ou du fichier .env.
 ecampus:
