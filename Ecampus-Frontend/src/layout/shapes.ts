@@ -29,6 +29,7 @@ export const DESKTOP_SHAPES: ShapeTable = {
     STANDARD: [sh(1, 2), sh(1, 3), sh(2, 2)],
   },
   byTemplate: {
+    AFFICHE_UNE: [sh(3, 4), sh(4, 3), sh(2, 3)],
     JOURNAL_UNE: [sh(2, 3), sh(3, 3)],
     APPEL_PROJET: [sh(3, 2), sh(2, 2)],
     BREVE: [sh(2, 1), sh(1, 2)],
@@ -50,6 +51,7 @@ export const MOBILE_SHAPES: ShapeTable = {
     STANDARD: [sh(1, 3), sh(1, 2), sh(2, 2)],
   },
   byTemplate: {
+    AFFICHE_UNE: [sh(2, 3), sh(2, 2)],
     JOURNAL_UNE: [sh(2, 3), sh(1, 3)],
     BREVE: [sh(1, 2)],
     ETIQUETTE: [sh(1, 3), sh(1, 2)],

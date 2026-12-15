@@ -9,7 +9,7 @@ const CALM_TITLE = (density: Density): CSSProperties => ({
   margin: 0,
   fontFamily: FRAUNCES,
   fontWeight: 600,
-  fontSize: pick(density, 30, 22, 18),
+  fontSize: pick(density, 24, 22, 18),
   lineHeight: 1.15,
   color: '#2A211A',
 })
