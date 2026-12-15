@@ -54,11 +54,15 @@ function NavItem({ to, label, icon, accent, badge }: NavItemProps) {
   )
 }
 
-/** Barre de navigation basse du mobile, avec bouton « Publier » central. */
+/**
+ * Barre de navigation basse du mobile, avec bouton « Publier » central.
+ * Elle prend sa propre place en bas d'AppLayout (pas de position absolue) : les pages ne passent plus dessous.
+ * Sur iPhone, la marge `safe-area-inset-bottom` la garde au-dessus du trait d'accueil du système.
+ */
 export function MobileNav({ accent }: { accent: string }) {
   const { user } = useAuth()
   return (
-    <nav aria-label="Navigation principale" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 76, display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', alignItems: 'center', background: '#1F1813', borderTop: '1px solid rgba(255,244,226,.12)', zIndex: 6 }}>
+    <nav aria-label="Navigation principale" style={{ position: 'relative', flex: '0 0 auto', boxSizing: 'border-box', height: 'calc(76px + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)', display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', alignItems: 'center', background: '#1F1813', borderTop: '1px solid rgba(255,244,226,.12)', zIndex: 6 }}>
       <NavItem to="/" label="Tableau" icon={<BoardIcon size={22} />} accent={accent} />
       <NavItem to="/mes-annonces" label="Mes annonces" icon={<DocIcon size={22} />} accent={accent} />
       <div style={{ display: 'flex', justifyContent: 'center' }}>

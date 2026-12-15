@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from
 import { BoardItem, type OpenHandler } from '../components/BoardItem'
 import { EmptySlot } from '../components/EmptySlot'
 import { MobileHeader } from '../components/layout/MobileHeader'
-import { MobileNav } from '../components/layout/MobileNav'
 import { MobilePanel } from '../components/layout/MobilePanel'
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/ui/icons'
 import { layoutMobile } from '../layout/board'
@@ -36,7 +35,7 @@ const arrow = (side: 'left' | 'right'): CSSProperties => ({
   cursor: 'pointer',
 })
 
-/** Page mobile : carrousel de 5 panneaux (swipe + flèches) et navigation basse. */
+/** Page mobile : carrousel de 5 panneaux (swipe + flèches). La barre du bas est ajoutée par AppLayout. */
 export function MobileBoardPage({ annonces, accent, tilt, seed, onOpen }: MobileBoardPageProps) {
   const panels = useMemo(() => layoutMobile(annonces, seed), [annonces, seed])
   const total = Math.max(panels.length, 1)
@@ -58,7 +57,7 @@ export function MobileBoardPage({ annonces, accent, tilt, seed, onOpen }: Mobile
   const byId = useMemo(() => new Map(annonces.map((a) => [a.id, a])), [annonces])
 
   return (
-    <div style={{ width: '100%', maxWidth: 430, margin: '0 auto', height: '100dvh', minHeight: 600, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', background: '#16110D', color: CREAM, fontFamily: FRAUNCES }}>
+    <div style={{ width: '100%', maxWidth: 430, margin: '0 auto', height: '100%', minHeight: 524, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', background: '#16110D', color: CREAM, fontFamily: FRAUNCES }}>
       <MobileHeader accent={accent} />
 
       <main
@@ -68,7 +67,7 @@ export function MobileBoardPage({ annonces, accent, tilt, seed, onOpen }: Mobile
         }}
         onPointerUp={onUp}
         onPointerCancel={() => setStartX(null)}
-        style={{ flex: '1 1 auto', minHeight: 0, position: 'relative', overflow: 'hidden', touchAction: 'pan-y', paddingBottom: 76 }}
+        style={{ flex: '1 1 auto', minHeight: 0, position: 'relative', overflow: 'hidden', touchAction: 'pan-y' }}
       >
         <h1 className="sr">Panneaux d'annonces</h1>
         <div style={{ display: 'flex', height: '100%', transform: `translateX(${-index * 100}%)`, transition: 'transform .5s cubic-bezier(.2,.8,.2,1)' }}>
@@ -100,8 +99,6 @@ export function MobileBoardPage({ annonces, accent, tilt, seed, onOpen }: Mobile
           <ChevronRightIcon />
         </button>
       </main>
-
-      <MobileNav accent={accent} />
     </div>
   )
 }
