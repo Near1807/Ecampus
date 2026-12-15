@@ -61,8 +61,6 @@ export const MOBILE_SHAPES: ShapeTable = {
   },
 }
 
-/** Formes de l'emplacement vide « Place libre ». */
-export const PLACE_LIBRE_SHAPES: Shape[] = [sh(1, 3), sh(1, 2)]
 
 export function shapesFor(annonce: Annonce, table: ShapeTable): Shape[] {
   return table.byTemplate[templateCodeOf(annonce)] ?? table.byPriority[annonce.niveauPriorite]

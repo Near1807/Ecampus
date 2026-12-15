@@ -1,8 +1,9 @@
 /**
  * Authentification : login, vérification 2FA, stockage du jeton et appels authentifiés.
  *
- * Le jeton d'accès (JWT) est gardé dans sessionStorage : il disparaît à la fermeture de
- * l'onglet. Il est envoyé dans l'en-tête "Authorization: Bearer <jeton>" par authFetch.
+ * Le jeton d'accès (JWT) est gardé dans localStorage : il est partagé entre les onglets et
+ * survit à leur fermeture, jusqu'à son expiration. Il est envoyé dans l'en-tête
+ * "Authorization: Bearer <jeton>" par authFetch et apiFetch.
  *
  * Les appels passent par trackedFetch : un serveur lent à se réveiller affiche un message d'attente.
  */
@@ -31,7 +32,7 @@ export interface CurrentUser {
 
 export function getToken(): string | null {
   try {
-    return sessionStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
@@ -39,7 +40,7 @@ export function getToken(): string | null {
 
 function setToken(token: string): void {
   try {
-    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(TOKEN_KEY, token);
   } catch {
     // Stockage indisponible (navigation privée stricte...) : l'utilisateur devra se reconnecter.
   }
@@ -48,10 +49,19 @@ function setToken(token: string): void {
 /** Déconnexion côté navigateur : le jeton est oublié. */
 export function logout(): void {
   try {
-    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
   } catch {
     // Rien à faire.
   }
+}
+
+/** Événement envoyé quand le back refuse le jeton (expiré ou invalide) : AuthContext déconnecte alors l'utilisateur. */
+export const SESSION_EXPIRED_EVENT = "ecampus:session-expired";
+
+/** Le back a refusé le jeton (401) : on l'oublie et on prévient l'application. */
+export function expireSession(): void {
+  logout();
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
 }
 
 /** Traduit une réponse d'erreur du login ou de la 2FA en message pour l'utilisateur. */
@@ -110,7 +120,7 @@ export class NotAuthenticatedError extends Error {
 
 /**
  * fetch pour les routes protégées : ajoute "Authorization: Bearer <jeton>".
- * Sur un 401 (jeton absent, expiré ou invalide), le jeton est oublié et une
+ * Sur un 401 (jeton absent, expiré ou invalide), la session est fermée (expireSession) et une
  * NotAuthenticatedError est levée : la page peut alors renvoyer vers /login.
  * Un 403 (connecté mais pas autorisé) est renvoyé tel quel à l'appelant.
  */
@@ -123,7 +133,7 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   const res = await trackedFetch(input, { ...init, headers });
 
   if (res.status === 401) {
-    logout();
+    expireSession();
     throw new NotAuthenticatedError();
   }
   return res;
