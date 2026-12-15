@@ -1,7 +1,7 @@
 import { FRAUNCES, MONO, pick } from '../../theme/tokens'
 import { Pin } from '../ui/Pin'
 import { Tag } from '../ui/Tag'
-import { kickerOf, type CardProps } from './types'
+import { kickerOf, resumeOf, type CardProps } from './types'
 
 /** Template ETIQUETTE — étiquette jaune à œillet (objet trouvé). */
 export function Etiquette({ annonce, density }: CardProps) {
@@ -36,7 +36,7 @@ export function Etiquette({ annonce, density }: CardProps) {
           {kickerOf(annonce, density)}
         </Tag>
         <h2 style={{ margin: 0, fontFamily: FRAUNCES, fontWeight: 600, fontSize: lg ? 20 : 18, lineHeight: 1.15 }}>{annonce.titre}</h2>
-        <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: lg ? 13 : 12.5, lineHeight: 1.35 }}>{annonce.descriptionLongue}</p>
+        <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: lg ? 13 : 12.5, lineHeight: 1.35 }}>{resumeOf(annonce)}</p>
         {d.note && (
           <p style={{ margin: 'auto 0 0', fontFamily: MONO, fontSize: lg ? 11 : 10.5, lineHeight: 1.4, borderTop: '1px dashed rgba(43,33,8,.5)', paddingTop: 8 }}>{d.note}</p>
         )}

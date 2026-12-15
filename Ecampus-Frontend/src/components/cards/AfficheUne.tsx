@@ -2,7 +2,7 @@ import { ANTON, CREAM, FRAUNCES, MONO, pick } from '../../theme/tokens'
 import { Pin } from '../ui/Pin'
 import { Rings } from '../ui/Rings'
 import { Tag } from '../ui/Tag'
-import { kickerOf, type CardProps } from './types'
+import { ctaTilt, kickerOf, photoAGauche, resumeOf, type CardProps } from './types'
 
 /** Template AFFICHE_UNE — grande carte « À la une » (couleur d'accent). */
 export function AfficheUne({ annonce, accent, density, variant }: CardProps) {
@@ -24,6 +24,7 @@ export function AfficheUne({ annonce, accent, density, variant }: CardProps) {
         fontSize: variant === 'minimal' ? 12 : lg ? 13 : 12.5,
         fontWeight: 600,
         textDecoration: 'none',
+        rotate: ctaTilt(annonce), // légèrement de travers
       }}
     >
       {lg ? d.ctaLabel : d.ctaLabelCourt}
@@ -98,9 +99,18 @@ export function AfficheUne({ annonce, accent, density, variant }: CardProps) {
           )}
         </h2>
         <p style={{ margin: 0, maxWidth: lg ? 470 : undefined, fontFamily: FRAUNCES, fontStyle: 'italic', fontSize: lg ? 19 : 14.5, lineHeight: 1.35 }}>
-          {lg ? annonce.descriptionLongue : (annonce.descriptionCourte ?? annonce.descriptionLongue)}
+          {resumeOf(annonce)}
         </p>
-        <div style={{ marginTop: 'auto', display: 'flex', flexWrap: lg ? 'wrap' : undefined, alignItems: lg ? 'flex-end' : 'center', justifyContent: 'space-between', gap: lg ? '16px 24px' : 12 }}>
+        {/* Photo à gauche (photoAGauche) : bouton et date passent à droite, la date sous le bouton.
+            Photo à droite (pas de bouton) : on laisse sa place pour qu'elle ne cache pas la date.
+            Valeurs liées à PHOTO_STYLE.A_LA_UNE dans BoardItem.tsx (34 % de la carte, 280 px max) : à changer ensemble. */}
+        <div
+          style={
+            photoAGauche(annonce)
+              ? { marginTop: 'auto', display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: lg ? 14 : 10, textAlign: 'right' }
+              : { marginTop: 'auto', display: 'flex', flexWrap: lg ? 'wrap' : undefined, alignItems: lg ? 'flex-end' : 'center', justifyContent: 'space-between', gap: lg ? '16px 24px' : 12, paddingRight: d.imageUrl ? 'min(calc(34% + 24px), 260px)' : undefined }
+          }
+        >
           {lg ? (
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14 }}>
               <span style={{ fontFamily: ANTON, fontSize: 60, lineHeight: 0.85 }}>{d.dateBig}</span>

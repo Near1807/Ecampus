@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { ANTON, CREAM, FRAUNCES, MONO, pick, type Density } from '../../theme/tokens'
 import { Pin } from '../ui/Pin'
 import { Tag } from '../ui/Tag'
-import { kickerOf, type CardProps } from './types'
+import { kickerOf, resumeOf, type CardProps } from './types'
 
 /** Titre sobre (importance Standard) : police du texte, couleur d'encre, taille raisonnable. */
 const CALM_TITLE = (density: Density): CSSProperties => ({
@@ -59,7 +59,7 @@ export function AfficheCreme({ annonce, accent, density }: CardProps) {
           {annonce.titre}
         </h2>
         <p style={{ margin: lg ? 0 : 'auto 0 0', fontFamily: FRAUNCES, fontSize: pick(density, 16, 14, 12.5), lineHeight: 1.35 }}>
-          {annonce.descriptionLongue}
+          {resumeOf(annonce)}
         </p>
         {lg && d.signature && (
           <p style={{ margin: 'auto 0 0', fontFamily: MONO, fontSize: 11, color: '#6B5A4A' }}>{d.signature}</p>

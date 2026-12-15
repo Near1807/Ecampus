@@ -1,7 +1,7 @@
 import { FRAUNCES, MONO } from '../../theme/tokens'
 import { Tag } from '../ui/Tag'
 import { Tape } from '../ui/Tape'
-import { kickerOf, type CardProps } from './types'
+import { ctaTilt, kickerOf, resumeOf, type CardProps } from './types'
 
 /** Template POST_IT — papier jaune avec scotch (objet trouvé). */
 export function PostIt({ annonce, density }: CardProps) {
@@ -25,8 +25,8 @@ export function PostIt({ annonce, density }: CardProps) {
           {kickerOf(annonce, density)}
         </Tag>
         <h2 style={{ margin: lg ? 0 : '2px 0 0', fontFamily: FRAUNCES, fontStyle: 'italic', fontWeight: 500, fontSize: lg ? 19 : 15, lineHeight: 1.22 }}>{annonce.titre}</h2>
-        {lg && <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 13, lineHeight: 1.35 }}>{annonce.descriptionLongue}</p>}
-        <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', fontFamily: MONO, fontSize: lg ? 12 : 11.5, color: '#2B2410' }}>{d.ctaLabel}</a>
+        {lg && <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 13, lineHeight: 1.35 }}>{resumeOf(annonce)}</p>}
+        <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', alignSelf: 'flex-start', rotate: ctaTilt(annonce), fontFamily: MONO, fontSize: lg ? 12 : 11.5, color: '#2B2410' }}>{d.ctaLabel}</a>
       </div>
     </article>
   )
