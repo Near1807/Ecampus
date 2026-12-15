@@ -1,7 +1,7 @@
 import { FRAUNCES, MONO, gridBlue, pick } from "../../theme/tokens";
 import { Pin } from "../ui/Pin";
 import { Tag } from "../ui/Tag";
-import type { CardProps } from "./types";
+import { ctaTilt, resumeOf, type CardProps } from "./types";
 
 /** Template APPEL_PROJET — papier millimétré bleu. */
 export function AppelProjet({ annonce, density }: CardProps) {
@@ -9,7 +9,7 @@ export function AppelProjet({ annonce, density }: CardProps) {
   const link = (size: number, extra = {}) => (
     <a
       href={d.ctaHref ?? "#"} target="_blank" rel="noopener noreferrer"
-      style={{ fontFamily: MONO, fontSize: size, color: "#EAF1FF", ...extra }}
+      style={{ alignSelf: "flex-start", rotate: ctaTilt(annonce), fontFamily: MONO, fontSize: size, color: "#EAF1FF", ...extra }}
     >
       {density === "lg" ? d.ctaLabel : d.ctaLabelCourt}
     </a>
@@ -103,7 +103,7 @@ export function AppelProjet({ annonce, density }: CardProps) {
                 color: "rgba(234,241,255,.88)",
               }}
             >
-              {annonce.descriptionLongue}
+              {resumeOf(annonce)}
             </p>
             {link(12.5, { marginTop: "auto" })}
           </div>
@@ -173,7 +173,7 @@ export function AppelProjet({ annonce, density }: CardProps) {
               color: "rgba(234,241,255,.88)",
             }}
           >
-            {annonce.descriptionCourte ?? annonce.descriptionLongue}
+            {resumeOf(annonce)}
           </p>
           {link(12, { marginTop: "auto" })}
         </div>

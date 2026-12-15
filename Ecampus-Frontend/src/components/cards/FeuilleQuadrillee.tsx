@@ -1,6 +1,6 @@
 import { FRAUNCES, MONO, ruledPaper } from '../../theme/tokens'
 import { Pin } from '../ui/Pin'
-import { kickerOf, type CardProps } from './types'
+import { kickerOf, resumeOf, type CardProps } from './types'
 
 /** Template FEUILLE_QUADRILLEE — feuille à lignes avec tags (projet étudiant). */
 export function FeuilleQuadrillee({ annonce, density }: CardProps) {
@@ -25,7 +25,7 @@ export function FeuilleQuadrillee({ annonce, density }: CardProps) {
           {kickerOf(annonce, density)}
         </span>
         <h2 style={{ margin: 0, fontFamily: FRAUNCES, fontWeight: 600, fontSize: lg ? 22 : 19, lineHeight: 1.2 }}>{annonce.titre}</h2>
-        <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: lg ? 14 : 13, lineHeight: 1.45 }}>{annonce.descriptionLongue}</p>
+        <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: lg ? 14 : 13, lineHeight: 1.45 }}>{resumeOf(annonce)}</p>
         <div style={{ marginTop: 'auto', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {(d.tags ?? []).map((t) => (
             <span key={t} style={{ fontFamily: MONO, fontSize: lg ? 11 : 10.5, padding: '3px 8px', borderRadius: 999, background: '#1E3A6B', color: '#EAF1FF' }}>

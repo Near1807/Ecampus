@@ -149,6 +149,7 @@ export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: 
     d.paragraphes && d.paragraphes.length > 0
       ? d.paragraphes
       : annonce.descriptionLongue.split(/\n{2,}/).filter((p) => p.trim() !== '')
+  const resume = annonce.descriptionCourte?.trim()
   const published = formatDate(annonce.createdAt)
   const expires = formatDate(annonce.expiresAt)
   const meta = [
@@ -263,6 +264,11 @@ export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: 
                       </div>
                     ))}
                   </dl>
+                )}
+
+                {/* Description courte (celle de la carte) en accroche ; la longue est dans « À propos ». */}
+                {resume && (
+                  <p style={{ margin: '22px 0 0', maxWidth: 560, fontSize: 19, fontStyle: 'italic', lineHeight: 1.4 }}>{resume}</p>
                 )}
               </div>
 

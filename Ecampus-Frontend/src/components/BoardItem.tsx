@@ -2,6 +2,7 @@ import { useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 
 import type { Annonce, NiveauPriorite } from '../types/annonce'
 import type { Slot } from '../layout/slot'
 import { resolveCard, templateCodeOf } from './cards/registry'
+import { photoAGauche } from './cards/types'
 import { withDerivedDetails } from '../utils/derivedDetails'
 
 /** Taille et place de la photo selon l'importance : plus l'annonce est importante, plus la photo est grande. */
@@ -33,6 +34,8 @@ export function BoardItem({ slot, annonce, accent, tilt, dimmed = false, onOpen 
   const Card = resolveCard(annonce)
   // Le template Polaroid affiche déjà la photo lui-même : pas de miniature en coin pour lui.
   const cornerImage = templateCodeOf(annonce) === 'POLAROID' ? undefined : annonce.details?.imageUrl
+  const shown = withDerivedDetails(annonce)
+  const afficheUne = templateCodeOf(annonce) === 'AFFICHE_UNE'
   const ref = useRef<HTMLDivElement>(null)
 
   const open = () => {
@@ -73,7 +76,7 @@ export function BoardItem({ slot, annonce, accent, tilt, dimmed = false, onOpen 
         transition: 'opacity .35s ease, filter .35s ease, transform .35s ease',
       }}
     >
-      <Card annonce={withDerivedDetails(annonce)} accent={accent} density={slot.density} variant={slot.variant} />
+      <Card annonce={shown} accent={accent} density={slot.density} variant={slot.variant} />
       {/* Photo de l'annonce épinglée en coin, comme un mini-polaroid. */}
       {cornerImage && (
         <img
@@ -84,7 +87,10 @@ export function BoardItem({ slot, annonce, accent, tilt, dimmed = false, onOpen 
             position: 'absolute',
             // Taille, place et inclinaison selon l'importance. L'inclinaison passe par `rotate`
             // (et non `transform`) : le soulèvement au survol (index.css) s'applique aussi à la photo.
-            ...PHOTO_STYLE[annonce.niveauPriorite],
+            // Le modèle « À la une » a toujours une grande carte, donc toujours la grande photo.
+            ...PHOTO_STYLE[afficheUne ? 'A_LA_UNE' : annonce.niveauPriorite],
+            // Photo + bouton : la photo passe à gauche, le bouton et la date restent à droite (voir photoAGauche).
+            ...(afficheUne && photoAGauche(shown) && { right: undefined, left: -10, rotate: '-2.5deg' }),
             objectFit: 'cover',
             background: '#FBFAF6',
             boxShadow: '0 8px 14px -6px rgba(40,20,5,.55)',

@@ -1,7 +1,7 @@
 import { FRAUNCES, MONO, pick } from '../../theme/tokens'
 import { Tag } from '../ui/Tag'
 import { Tape } from '../ui/Tape'
-import type { CardProps } from './types'
+import { ctaTilt, resumeOf, type CardProps } from './types'
 
 const NOM_JOURNAL = "Le Journal de l'ECAM"
 
@@ -39,9 +39,9 @@ export function JournalUne({ annonce, density }: CardProps) {
           </div>
           <h2 style={{ margin: 0, fontFamily: FRAUNCES, fontWeight: 600, fontSize: 15, lineHeight: 1.17 }}>{annonce.titre}</h2>
           <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 11.5, lineHeight: 1.45 }}>
-            {annonce.descriptionCourte ?? annonce.descriptionLongue}
+            {resumeOf(annonce)}
           </p>
-          <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', fontFamily: MONO, fontSize: 11.5, color: '#1D1A16' }}>Lire →</a>
+          <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', alignSelf: 'flex-start', rotate: ctaTilt(annonce), fontFamily: MONO, fontSize: 11.5, color: '#1D1A16' }}>Lire →</a>
         </div>
       </article>
     )
@@ -62,13 +62,13 @@ export function JournalUne({ annonce, density }: CardProps) {
         </div>
         <h2 style={{ margin: 0, fontFamily: FRAUNCES, fontWeight: 600, fontSize: lg ? 22 : 19, lineHeight: 1.15 }}>{annonce.titre}</h2>
         <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: lg ? 12.5 : 12, lineHeight: 1.5, columnCount: 2, columnGap: lg ? 16 : 14, columnRule: '1px solid rgba(29,26,22,.25)', textAlign: 'justify', hyphens: 'auto' }}>
-          {annonce.descriptionLongue}
+          {resumeOf(annonce)}
         </p>
         <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <Tag fontSize={lg ? 11 : 10.5} padding={lg ? '3px 8px' : '2px 7px'} border="1px solid #1D1A16">
             {lg || annonce.niveauPriorite === 'STANDARD' ? d.etiquette : 'Important'}
           </Tag>
-          <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ fontFamily: MONO, fontSize: 12, color: '#1D1A16' }}>Lire l'article →</a>
+          <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ rotate: ctaTilt(annonce), fontFamily: MONO, fontSize: 12, color: '#1D1A16' }}>Lire l'article →</a>
         </div>
       </div>
     </article>
