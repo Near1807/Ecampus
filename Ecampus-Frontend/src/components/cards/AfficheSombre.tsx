@@ -25,7 +25,7 @@ export function AfficheSombre({ annonce, accent, density }: CardProps) {
         <Tag fontSize={lg ? 11 : 10} padding={lg ? '4px 8px' : '2px 6px'} border="1px solid rgba(255,244,226,.7)" alignSelf="flex-start">
           {kickerOf(annonce, density)}
         </Tag>
-        <h2 style={{ margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: lg ? 42 : 22, lineHeight: 0.92, textTransform: 'uppercase' }}>{annonce.titre}</h2>
+        <h2 style={{ margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: lg ? 32 : 22, lineHeight: 0.92, textTransform: 'uppercase' }}>{annonce.titre}</h2>
         <div style={{ width: lg ? 48 : 30, height: 4, background: accent }} />
         {lg ? (
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>

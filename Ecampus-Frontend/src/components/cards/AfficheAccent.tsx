@@ -29,7 +29,7 @@ export function AfficheAccent({ annonce, accent, density }: CardProps) {
           </Tag>
           <BloodDropIcon size={lg ? 26 : 22} />
         </div>
-        <h2 style={{ margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: lg ? 34 : 25, lineHeight: 0.95, textTransform: 'uppercase' }}>{annonce.titre}</h2>
+        <h2 style={{ margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: lg ? 28 : 25, lineHeight: 0.95, textTransform: 'uppercase' }}>{annonce.titre}</h2>
         <p style={{ margin: lg ? 0 : 'auto 0 0', display: 'flex', flexDirection: 'column', fontFamily: FRAUNCES, fontSize: lg ? 14 : 12.5, lineHeight: lg ? 1.4 : 1.35 }}>
           <span>{d.dateLabel}</span>
           <span>{d.lieu}</span>
