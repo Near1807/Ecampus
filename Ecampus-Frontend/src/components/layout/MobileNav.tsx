@@ -28,10 +28,12 @@ interface NavItemProps {
   accent: string
   /** Petit texte affiché en pastille sur l'icône (ex. « Admin »). */
   badge?: string
+  /** Resserre les lettres du libellé, pour un mot long qui dépasserait de l'onglet (ex. « Administration »). */
+  tight?: boolean
 }
 
 /** Un onglet de la barre du bas : barre d'accent et texte clair quand c'est la page actuelle. */
-function NavItem({ to, label, icon, accent, badge }: NavItemProps) {
+function NavItem({ to, label, icon, accent, badge, tight = false }: NavItemProps) {
   return (
     <NavLink to={to} end={to === '/'} style={({ isActive }) => item(isActive)}>
       {({ isActive }) => (
@@ -47,7 +49,7 @@ function NavItem({ to, label, icon, accent, badge }: NavItemProps) {
               </span>
             )}
           </span>
-          {label}
+          <span style={tight ? { letterSpacing: '-0.05em' } : undefined}>{label}</span>
         </>
       )}
     </NavLink>
@@ -72,9 +74,9 @@ export function MobileNav({ accent }: { accent: string }) {
         </Link>
       </div>
       {isAdmin(user) ? (
-        <NavItem to="/administration" label="Modération" icon={<ShieldIcon size={22} />} accent={accent} />
+        <NavItem to="/administration" label="Administration" tight icon={<ShieldIcon size={22} />} accent={accent} />
       ) : (
-        <NavItem to="/conversations" label="Messages" icon={<ChatIcon size={22} />} accent={accent} />
+        <NavItem to="/conversations" label="Discussions" icon={<ChatIcon size={22} />} accent={accent} />
       )}
       <UserMenu variant="mobile" />
     </nav>

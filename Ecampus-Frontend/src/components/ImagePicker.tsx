@@ -1,8 +1,7 @@
 import { useRef, type ChangeEvent } from "react";
 import { Button } from "./Button.tsx";
-import { IconButton } from "./IconButton.tsx";
 
-/** An image chosen by the user and not uploaded yet. */
+/** A picture chosen by the user and not uploaded yet. */
 export interface PickedImage {
     file: File;
     /** Temporary browser address used to show the preview. */
@@ -12,69 +11,55 @@ export interface PickedImage {
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /**
- * Frees the browser memory used by the previews. Call it when the pictures are abandoned.
+ * Frees the browser memory used by a preview. Call it when the picture is abandoned or uploaded.
  *
- * @param images - The pictures whose previews are no longer needed.
+ * @param image - The picture whose preview is no longer needed, or null (nothing to do).
  */
-export function releaseImages(images: PickedImage[]) {
-    images.forEach((image) => URL.revokeObjectURL(image.previewUrl));
+export function releaseImage(image: PickedImage | null) {
+    if (image) URL.revokeObjectURL(image.previewUrl);
 }
 
 interface ImagePickerProps {
     /** Accessible name of the file field. */
     label: string;
-    /** Pictures chosen so far, kept in a state by the parent. */
-    images: PickedImage[];
-    /** Called with the new list when a picture is added or removed. */
-    onChange: (images: PickedImage[]) => void;
+    /** Address of the picture to show: the new one chosen, or the one already saved. null = no picture. */
+    currentUrl: string | null;
+    /** Called with the picture chosen on the device (it replaces the current one). */
+    onPick: (image: PickedImage) => void;
+    /** Called when the user removes the picture. */
+    onRemove: () => void;
     /** Called with a message when a file is refused, and with an empty text when a new choice starts. */
     onError: (message: string) => void;
-    /** Maximum number of pictures. */
-    maxImages: number;
-    /** Maximum size of one picture, in megabytes. */
+    /** Maximum size of the picture, in megabytes. */
     maxSizeMb: number;
 }
 
 /**
- * Chooses pictures from the device and shows their previews, each with a button to remove it.
+ * Chooses the single picture of an announcement: shows it, with a button to change it and one to remove it.
  * Only jpeg, png and webp files are accepted.
  *
- * @param props - The chosen pictures, the limits, and the handlers.
- * @returns The add button and the grid of previews.
+ * @param props - The picture shown, the limit, and the handlers.
+ * @returns The "add" button, or the preview with the "change" and "remove" buttons.
  */
-export function ImagePicker({ label, images, onChange, onError, maxImages, maxSizeMb }: ImagePickerProps) {
+export function ImagePicker({ label, currentUrl, onPick, onRemove, onError, maxSizeMb }: ImagePickerProps) {
     const inputRef = useRef<HTMLInputElement>(null);
 
     function handleChange(event: ChangeEvent<HTMLInputElement>) {
-        const selected = Array.from(event.target.files ?? []);
+        const file = event.target.files?.[0];
         // Empty the field so that choosing the same file again triggers a new change.
         event.target.value = "";
         onError("");
+        if (!file) return;
 
-        const accepted: PickedImage[] = [];
-        for (const file of selected) {
-            if (!ACCEPTED_TYPES.includes(file.type)) {
-                onError("Seuls les fichiers JPEG, PNG et WebP sont acceptés.");
-                continue;
-            }
-            if (file.size > maxSizeMb * 1024 * 1024) {
-                onError("Chaque image doit faire " + maxSizeMb + " Mo au maximum.");
-                continue;
-            }
-            if (images.length + accepted.length >= maxImages) {
-                onError("Tu peux ajouter " + maxImages + " images au maximum.");
-                break;
-            }
-            accepted.push({ file, previewUrl: URL.createObjectURL(file) });
+        if (!ACCEPTED_TYPES.includes(file.type)) {
+            onError("Seuls les fichiers JPEG, PNG et WebP sont acceptés.");
+            return;
         }
-        if (accepted.length > 0) {
-            onChange([...images, ...accepted]);
+        if (file.size > maxSizeMb * 1024 * 1024) {
+            onError("La photo doit faire " + maxSizeMb + " Mo au maximum.");
+            return;
         }
-    }
-
-    function handleRemove(index: number) {
-        URL.revokeObjectURL(images[index].previewUrl);
-        onChange(images.filter((_, position) => position !== index));
+        onPick({ file, previewUrl: URL.createObjectURL(file) });
     }
 
     return (
@@ -83,36 +68,28 @@ export function ImagePicker({ label, images, onChange, onError, maxImages, maxSi
                 ref={inputRef}
                 type="file"
                 accept={ACCEPTED_TYPES.join(",")}
-                multiple
                 aria-label={label}
                 className="hidden"
                 onChange={handleChange}
             />
-            <div>
-                <Button
-                    variant="secondary"
-                    icon="add_photo_alternate"
-                    disabled={images.length >= maxImages}
-                    onClick={() => inputRef.current?.click()}
-                >
-                    Ajouter des images
-                </Button>
-            </div>
-            {images.length > 0 && (
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {images.map((image, index) => (
-                        <li key={image.previewUrl} className="relative aspect-square overflow-hidden rounded-sm bg-panel">
-                            <img src={image.previewUrl} alt="" className="h-full w-full object-cover" />
-                            <div className="absolute right-1 top-1">
-                                <IconButton
-                                    icon="close"
-                                    label={"Retirer " + image.file.name}
-                                    onClick={() => handleRemove(index)}
-                                />
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+            {currentUrl === null ? (
+                <div>
+                    <Button variant="secondary" icon="add_photo_alternate" onClick={() => inputRef.current?.click()}>
+                        Ajouter une photo
+                    </Button>
+                </div>
+            ) : (
+                <div className="flex flex-wrap items-center gap-4">
+                    <img src={currentUrl} alt="Photo de l'annonce" className="h-32 w-32 rounded-sm bg-panel object-cover" />
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" icon="sync" onClick={() => inputRef.current?.click()}>
+                            Changer la photo
+                        </Button>
+                        <Button variant="ghost" icon="close" onClick={onRemove}>
+                            Retirer
+                        </Button>
+                    </div>
+                </div>
             )}
         </div>
     );

@@ -9,11 +9,11 @@ const COL = 196
 const ROW = 104
 const GAP = 22
 
-/* Place maximale prise par la carte réduite (hauteur calculée sur la taille minimale de la case). */
+/* Place maximale prise par défaut par la carte réduite (hauteur calculée sur la taille minimale de la case). */
 const MAX_W = 200
 const MAX_H = 180
-/* Hauteur affichée maximale : au-delà (annonce très longue), le bas de la carte est coupé. */
-const MAX_SHOWN_H = 260
+/* Hauteur affichée maximale, par rapport à maxHeight : au-delà (annonce très longue), le bas de la carte est coupé. */
+const SHOWN_RATIO = 260 / 180
 /* Marge autour de la carte : la punaise et la photo en coin dépassent un peu de la carte. */
 const PAD = 10
 
@@ -21,6 +21,10 @@ interface AnnonceThumbnailProps {
   annonce: Annonce
   /** Appelée au clic sur la miniature (ex. ouvrir l'aperçu en grand). */
   onOpen: OpenHandler
+  /** Optionnel, 200 par défaut. Largeur maximale de la carte réduite, en px. */
+  maxWidth?: number
+  /** Optionnel, 180 par défaut. Hauteur maximale de la carte réduite (sur la taille minimale de la case), en px. */
+  maxHeight?: number
 }
 
 /**
@@ -28,11 +32,12 @@ interface AnnonceThumbnailProps {
  * Elle est dessinée à sa taille réelle sur le tableau desktop, puis réduite avec `transform: scale`.
  * Sa hauteur réelle (le texte peut l'allonger, comme sur le tableau) est mesurée pour réserver la bonne place.
  */
-export function AnnonceThumbnail({ annonce, onOpen }: AnnonceThumbnailProps) {
+export function AnnonceThumbnail({ annonce, onOpen, maxWidth = MAX_W, maxHeight = MAX_H }: AnnonceThumbnailProps) {
   const { cols, rows } = shapesFor(annonce, DESKTOP_SHAPES)[0]
   const width = cols * COL + (cols - 1) * GAP
   const height = rows * ROW + (rows - 1) * GAP
-  const scale = Math.min(MAX_W / width, MAX_H / height)
+  // Jamais plus grand que la vraie carte du tableau (scale ≤ 1).
+  const scale = Math.min(1, maxWidth / width, maxHeight / height)
 
   // Hauteur réelle de la carte, mesurée après affichage puis à chaque changement de taille.
   // offsetHeight ignore le `scale` : c'est bien la hauteur avant réduction.
@@ -51,7 +56,7 @@ export function AnnonceThumbnail({ annonce, onOpen }: AnnonceThumbnailProps) {
       style={{
         position: 'relative',
         width: width * scale + 2 * PAD,
-        height: Math.min(realHeight * scale + 2 * PAD, MAX_SHOWN_H),
+        height: Math.min(realHeight * scale + 2 * PAD, maxHeight * SHOWN_RATIO),
         overflow: 'hidden',
         flexShrink: 0,
       }}

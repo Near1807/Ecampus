@@ -18,6 +18,21 @@ interface UserMenuProps {
   variant: "topbar" | "mobile";
 }
 
+/** Une ligne du menu (lien ou bouton) : même allure pour toutes. */
+const menuItem: CSSProperties = {
+  display: "block",
+  width: "100%",
+  padding: "10px 16px",
+  border: 0,
+  background: "none",
+  color: CREAM,
+  fontFamily: MONO,
+  fontSize: 13,
+  textAlign: "left",
+  textDecoration: "none",
+  cursor: "pointer",
+};
+
 /** Style du déclencheur (lien ou bouton), selon l'endroit et l'état de connexion. */
 function triggerStyle(variant: UserMenuProps["variant"], connected: boolean): CSSProperties {
   const color = connected ? GREEN : GREY;
@@ -187,23 +202,20 @@ export function UserMenu({ variant }: UserMenuProps) {
             )}
           </div>
           <div style={{ height: 1, background: "rgba(255,244,226,.12)" }} />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={handleLogout}
-            style={{
-              display: "block",
-              width: "100%",
-              padding: "10px 16px",
-              border: 0,
-              background: "none",
-              color: CREAM,
-              fontFamily: MONO,
-              fontSize: 13,
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
+          {/* Mobile : la barre du bas montre « Administration » à la place de « Discussions » pour un admin,
+              et n'a pas de place pour « Utilisateurs » : on les met ici. */}
+          {variant === "mobile" && isAdmin(user) && (
+            <>
+              <Link to="/conversations" role="menuitem" onClick={() => setOpen(false)} style={menuItem}>
+                Discussions
+              </Link>
+              <Link to="/utilisateurs" role="menuitem" onClick={() => setOpen(false)} style={menuItem}>
+                Utilisateurs
+              </Link>
+              <div style={{ height: 1, background: "rgba(255,244,226,.12)" }} />
+            </>
+          )}
+          <button type="button" role="menuitem" onClick={handleLogout} style={menuItem}>
             Se déconnecter
           </button>
         </div>

@@ -112,7 +112,7 @@ export function Administration() {
         return () => ctrl.abort();
     }, []);
 
-    /** Annonce affichée en grand (aperçu), avec la position du bouton cliqué pour l'animation. */
+    /** Annonce affichée en grand (aperçu), avec la position de la miniature cliquée pour l'animation. */
     const [preview, setPreview] = useState<{ annonce: Annonce; rect: DOMRect } | null>(null);
 
     /** Importance choisie pour chaque annonce avant de la valider : { idAnnonce: priorité }. Standard par défaut. */
@@ -298,19 +298,6 @@ export function Administration() {
                                     ) : (
                                         <div className="flex flex-wrap items-center justify-between gap-3">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    icon="visibility"
-                                                    onClick={(event) =>
-                                                        setPreview({
-                                                            annonce: previewOf(annonce),
-                                                            rect: event.currentTarget.getBoundingClientRect(),
-                                                        })
-                                                    }
-                                                >
-                                                    Aperçu
-                                                </Button>
                                                 {conversationIds[annonce.id] ? (
                                                     <Button
                                                         size="sm"

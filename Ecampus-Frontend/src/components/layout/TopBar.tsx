@@ -91,7 +91,7 @@ export function TopBar({ accent }: { accent: string }) {
           to="/conversations"
           style={({ isActive }) => navLink(isActive, accent)}
         >
-          Conversations
+          Discussions
         </NavLink>
         {isAdmin(user) && (
           <>

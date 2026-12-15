@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createAnnonce, deleteAnnonce, fetchMesAnnonces, updateAnnonce, type AnnonceInput } from "../api/annonces.ts";
-import { fetchImages, uploadImage } from "../api/images.ts";
+import { deleteImage, fetchImages, uploadImage } from "../api/images.ts";
 import { fetchTemplates } from "../api/templates.ts";
 import { hasCard } from "../components/cards/registry.ts";
 import type { Annonce, NiveauPriorite, ValidationStatus } from "../types/annonce.ts";
@@ -9,14 +9,14 @@ import { useLocation } from "react-router-dom";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
-import { ImagePicker, releaseImages, type PickedImage } from "../components/ImagePicker.tsx";
+import { ImagePicker, releaseImage, type PickedImage } from "../components/ImagePicker.tsx";
 import { Input } from "../components/Input.tsx";
 import { Select } from "../components/Select.tsx";
 import { StatusBadge, type Status } from "../components/StatusBadge.tsx";
 import { Textarea } from "../components/Textarea.tsx";
 import { Body, Label, Small, Subtitle, Title } from "../components/Typography.tsx";
+import { AnnonceThumbnail } from "../components/AnnonceThumbnail.tsx";
 import { AnnonceModal } from "../components/detail/AnnonceModal.tsx";
-import { ImageLightbox } from "../components/detail/ImageLightbox.tsx";
 import { DEFAULT_ACCENT } from "../theme/tokens.ts";
 import { withDerivedDetails } from "../utils/derivedDetails.ts";
 import { matchesText } from "../utils/search.ts";
@@ -48,9 +48,15 @@ const STANDARD_ONLY: TemplateOption[] = [{ value: "0", label: "Standard" }];
 /** Maximum length of annonces.titre (VARCHAR(255)). */
 const TITLE_MAX_LENGTH = 255;
 
-/** Limits of the pictures of one announcement. Provisional values, to be decided with the team. */
-const MAX_IMAGES = 5;
+/** Maximum size of the picture of an announcement (the back accepts up to 10 MB). */
 const MAX_IMAGE_SIZE_MB = 5;
+
+/** The picture already saved for an announcement (one at most: the back replaces it on each upload). */
+interface SavedImage {
+    /** Needed to delete it. */
+    id: string;
+    url: string;
+}
 
 /**
  * An announcement owned by the current user.
@@ -71,8 +77,8 @@ interface MyAnnonce {
     expiresAt: string;
     /** Lien facultatif. Chaîne vide = pas de lien. */
     lien: string;
-    /** Addresses of the pictures already saved. */
-    imageUrls: string[];
+    /** The picture already saved, or null. */
+    image: SavedImage | null;
 }
 
 /** Content of the form: id is null while creating a new announcement. */
@@ -87,8 +93,10 @@ interface Draft {
     expiresAt: string;
     /** Lien facultatif. Chaîne vide = pas de lien. */
     lien: string;
-    /** Pictures chosen during this edit, not saved yet. */
-    images: PickedImage[];
+    /** New picture chosen during this edit, not saved yet (it will replace the saved one). */
+    image: PickedImage | null;
+    /** True when the user removed the saved picture without choosing a new one. */
+    removeSaved: boolean;
 }
 
 const EMPTY_DRAFT: Draft = {
@@ -101,7 +109,8 @@ const EMPTY_DRAFT: Draft = {
     eventDate: "",
     expiresAt: "",
     lien: "",
-    images: [],
+    image: null,
+    removeSaved: false,
 };
 
 /** Statut du back → statut du badge. */
@@ -137,13 +146,14 @@ function fromApi(annonce: Annonce): MyAnnonce {
         eventDate: toLocalInput(annonce.eventDate),
         expiresAt: toLocalInput(annonce.expiresAt).slice(0, 10),
         lien: annonce.lien ?? "",
-        imageUrls: [], // remplies après coup avec fetchImages (le back ne les renvoie pas avec l'annonce)
+        image: null, // remplie après coup avec fetchImages (le back ne la renvoie pas avec l'annonce)
     };
 }
 
 /** Construit une annonce « comme sur le tableau » à partir du formulaire, pour l'aperçu. */
 function draftToAnnonce(draft: Draft, savedImageUrl: string | undefined): Annonce {
-    const imageUrl = draft.images[0]?.previewUrl ?? savedImageUrl;
+    // La nouvelle photo choisie, sinon celle déjà enregistrée (sauf si elle vient d'être retirée).
+    const imageUrl = draft.image?.previewUrl ?? (draft.removeSaved ? undefined : savedImageUrl);
     return {
         id: draft.id ?? "apercu",
         categorie: draft.categorie,
@@ -173,7 +183,8 @@ function draftFrom(annonce: MyAnnonce): Draft {
         eventDate: annonce.eventDate,
         expiresAt: annonce.expiresAt,
         lien: annonce.lien,
-        images: [],
+        image: null,
+        removeSaved: false,
     };
 }
 
@@ -187,7 +198,7 @@ const API_STATUS: Record<Status, ValidationStatus> = {
 /** Une de mes annonces, telle qu'elle apparaît au tableau (avec son vrai statut et son importance). */
 function myAnnonceToAnnonce(annonce: MyAnnonce): Annonce {
     return {
-        ...draftToAnnonce(draftFrom(annonce), annonce.imageUrls[0]),
+        ...draftToAnnonce(draftFrom(annonce), annonce.image?.url),
         validationStatus: API_STATUS[annonce.status],
         niveauPriorite: annonce.niveauPriorite,
     };
@@ -269,15 +280,16 @@ export function MesAnnonces() {
     useEffect(() => {
         const ctrl = new AbortController();
 
-        // Les images de chaque annonce, demandées en parallèle. Si celles d'une annonce
-        // ne se chargent pas, elle reste simplement sans image.
+        // La photo de chaque annonce, demandée en parallèle. Si celle d'une annonce
+        // ne se charge pas, elle reste simplement sans photo.
         async function loadImages(data: Annonce[]) {
-            const urlsById = new Map<string, string[]>();
+            const imageById = new Map<string, SavedImage>();
             await Promise.all(
                 data.map(async (annonce) => {
                     try {
                         const images = await fetchImages(annonce.id, ctrl.signal);
-                        urlsById.set(annonce.id, images.map((image) => image.url));
+                        // La première, comme sur le tableau (withFirstImage).
+                        if (images.length > 0) imageById.set(annonce.id, { id: images[0].id, url: images[0].url });
                     } catch {
                         // Pas grave : l'annonce s'affiche sans image.
                     }
@@ -287,7 +299,7 @@ export function MesAnnonces() {
             // Mise à jour « fonctionnelle » (current => ...) : on part de la liste actuelle, pour ne pas
             // effacer une annonce créée pendant le chargement des images.
             setAnnonces((current) =>
-                current.map((annonce) => ({ ...annonce, imageUrls: urlsById.get(annonce.id) ?? annonce.imageUrls })),
+                current.map((annonce) => ({ ...annonce, image: imageById.get(annonce.id) ?? annonce.image })),
             );
         }
 
@@ -307,14 +319,12 @@ export function MesAnnonces() {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
-    /** Position du bouton « Aperçu » quand l'aperçu est ouvert (pour l'animation), sinon null. */
+    /** Position de l'aperçu live cliqué quand la fiche complète est ouverte (pour l'animation), sinon null. */
     const [previewRect, setPreviewRect] = useState<DOMRect | null>(null);
     const [deleteError, setDeleteError] = useState("");
     const [search, setSearch] = useState("");
-    /** Annonce de la liste ouverte en aperçu, avec la position du bouton (pour l'animation). */
+    /** Annonce de la liste ouverte en aperçu, avec la position de sa miniature (pour l'animation). */
     const [listPreview, setListPreview] = useState<{ annonce: Annonce; rect: DOMRect } | null>(null);
-    /** Photo d'une annonce de la liste affichée en plein écran (clic sur sa vignette). */
-    const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
     const location = useLocation();
     // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
     // On ouvre le formulaire une seule fois par clé (sinon il se rouvrirait après « Annuler »).
@@ -342,8 +352,6 @@ export function MesAnnonces() {
         setDeleteError("");
         try {
             await deleteAnnonce(annonce.id);
-            // Libère la mémoire des aperçus d'images (locaux tant que l'upload n'existe pas).
-            annonce.imageUrls.forEach((url) => URL.revokeObjectURL(url));
             setAnnonces((current) => current.filter((a) => a.id !== annonce.id));
         } catch {
             setDeleteError(`L'annonce « ${annonce.titre} » n'a pas pu être supprimée. Réessaie plus tard.`);
@@ -353,7 +361,7 @@ export function MesAnnonces() {
     function cancel() {
         // Free the browser memory used by the previews that will never be saved.
         if (draft !== null) {
-            releaseImages(draft.images);
+            releaseImage(draft.image);
         }
         setError("");
         setDraft(null);
@@ -366,25 +374,18 @@ export function MesAnnonces() {
         setDraft({ ...draft, ...change });
     }
 
-    /**
-     * Envoie les images une par une (dans l'ordre choisi), sans s'arrêter à la première erreur.
-     * Renvoie les adresses publiques des images envoyées, et la liste des images qui ont échoué.
-     */
-    async function uploadAll(
-        annonceId: string,
-        images: PickedImage[],
-    ): Promise<{ urls: string[]; failed: PickedImage[] }> {
-        const urls: string[] = [];
-        const failed: PickedImage[] = [];
-        for (const image of images) {
-            try {
-                const uploaded = await uploadImage(annonceId, image.file);
-                urls.push(uploaded.url);
-            } catch {
-                failed.push(image);
-            }
-        }
-        return { urls, failed };
+    /** Nouvelle photo choisie : elle remplace la précédente (nouvelle ou enregistrée). */
+    function pickImage(image: PickedImage) {
+        if (draft === null) return;
+        releaseImage(draft.image);
+        setDraft({ ...draft, image });
+    }
+
+    /** « Retirer » : plus de photo du tout (ni la nouvelle, ni celle enregistrée). */
+    function removeImage() {
+        if (draft === null) return;
+        releaseImage(draft.image);
+        setDraft({ ...draft, image: null, removeSaved: true });
     }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -426,39 +427,40 @@ export function MesAnnonces() {
         setSaving(true);
         setError("");
         try {
-            let savedId: string;
-            let failed: PickedImage[];
-            if (draft.id === null) {
-                const created = await createAnnonce(input);
-                const result = await uploadAll(created.id, draft.images);
-                savedId = created.id;
-                failed = result.failed;
-                setAnnonces([{ ...fromApi(created), imageUrls: result.urls }, ...annonces]);
-            } else {
-                const updated = await updateAnnonce(draft.id, input);
-                const result = await uploadAll(updated.id, draft.images);
-                savedId = updated.id;
-                failed = result.failed;
-                setAnnonces(
-                    annonces.map((annonce) =>
-                        annonce.id === draft.id
-                            ? { ...fromApi(updated), imageUrls: [...annonce.imageUrls, ...result.urls] }
-                            : annonce,
-                    ),
-                );
+            // 1. Le texte de l'annonce.
+            const saved = draft.id === null ? await createAnnonce(input) : await updateAnnonce(draft.id, input);
+            let image = annonces.find((a) => a.id === saved.id)?.image ?? null;
+
+            // 2. La photo : la nouvelle (le back remplace l'ancienne tout seul), ou le retrait de l'ancienne.
+            let photoFailed = false;
+            try {
+                if (draft.image) {
+                    const uploaded = await uploadImage(saved.id, draft.image.file);
+                    image = { id: uploaded.id, url: uploaded.url };
+                } else if (draft.removeSaved && image) {
+                    await deleteImage(image.id);
+                    image = null;
+                }
+            } catch {
+                photoFailed = true;
             }
-            // Les images envoyées sont dans le bucket : leurs aperçus locaux ne servent plus.
-            releaseImages(draft.images.filter((image) => !failed.includes(image)));
-            if (failed.length > 0) {
+
+            const mine: MyAnnonce = { ...fromApi(saved), image };
+            setAnnonces(
+                draft.id === null ? [mine, ...annonces] : annonces.map((annonce) => (annonce.id === saved.id ? mine : annonce)),
+            );
+            if (photoFailed) {
                 // L'annonce existe déjà : le formulaire passe en modification (id rempli) pour
-                // qu'un nouvel essai ne crée pas de doublon, et ne garde que les images ratées.
-                setDraft({ ...draft, id: savedId, images: failed });
+                // qu'un nouvel essai ne crée pas de doublon, et garde le choix de photo à refaire.
+                setDraft({ ...draft, id: saved.id });
                 setError(
-                    "L'annonce est enregistrée, mais " + failed.length +
-                    " image(s) n'ont pas pu être envoyées. Réessaie, ou retire-les.",
+                    "L'annonce est enregistrée, mais la photo n'a pas pu être " +
+                    (draft.image ? "envoyée" : "retirée") + ". Réessaie.",
                 );
                 return;
             }
+            // La photo est dans le bucket : son aperçu local ne sert plus.
+            releaseImage(draft.image);
             setDraft(null);
         } catch {
             setError("L'annonce n'a pas pu être enregistrée. Réessaie plus tard.");
@@ -468,8 +470,14 @@ export function MesAnnonces() {
     }
 
     if (draft !== null) {
+        // L'annonce modifiée telle qu'enregistrée (undefined pour une nouvelle annonce).
+        const savedAnnonce = annonces.find((a) => a.id === draft.id);
+        // Photo déjà enregistrée (utilisée si aucune nouvelle photo n'est choisie).
+        const savedImageUrl = savedAnnonce?.image?.url;
+        // Photo montrée dans le formulaire : la nouvelle, sinon celle enregistrée (sauf si retirée).
+        const shownImageUrl = draft.image?.previewUrl ?? (draft.removeSaved ? null : savedImageUrl ?? null);
         return (
-            <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
+            <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6 lg:max-w-5xl">
                 <div className="flex items-center justify-between gap-4">
                     <Title>{draft.id === null ? "Nouvelle annonce" : "Modifier l'annonce"}</Title>
                     <Button variant="ghost" icon="arrow_back" onClick={cancel}>
@@ -477,7 +485,20 @@ export function MesAnnonces() {
                     </Button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+                {/* Ordinateur : formulaire à gauche, aperçu à droite. Mobile : aperçu au-dessus du formulaire. */}
+                <div className="flex flex-col gap-6 lg:flex-row-reverse lg:items-start">
+                    {/* Aperçu live : se redessine à chaque modification du formulaire. Clic = fiche complète. */}
+                    <aside className="flex flex-col items-center gap-2 lg:sticky lg:top-6">
+                        <Label color="muted">Aperçu sur le tableau</Label>
+                        <AnnonceThumbnail
+                            annonce={draftToAnnonce(draft, savedImageUrl)}
+                            maxWidth={320}
+                            maxHeight={300}
+                            onOpen={(_, rect) => setPreviewRect(rect)}
+                        />
+                    </aside>
+
+                <form onSubmit={handleSubmit} className="flex min-w-0 flex-1 flex-col gap-5">
                     <div className="flex flex-col gap-1.5">
                         <Label color="muted">Catégorie</Label>
                         <Select
@@ -564,16 +585,23 @@ export function MesAnnonces() {
                         />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label color="muted">Images (facultatives, {MAX_IMAGES} maximum)</Label>
+                        <Label color="muted">Photo (facultative)</Label>
                         <ImagePicker
-                            label="Images de l'annonce"
-                            images={draft.images}
-                            onChange={(images) => updateDraft({ images })}
+                            label="Photo de l'annonce"
+                            currentUrl={shownImageUrl}
+                            onPick={pickImage}
+                            onRemove={removeImage}
                             onError={setError}
-                            maxImages={MAX_IMAGES}
                             maxSizeMb={MAX_IMAGE_SIZE_MB}
                         />
                     </div>
+
+                    {/* Règle du back : toute modification par l'auteur renvoie l'annonce en modération. */}
+                    {savedAnnonce && savedAnnonce.status !== "pending" && (
+                        <Small color="muted">
+                            En enregistrant, ton annonce repassera en modération : un administrateur devra la valider à nouveau.
+                        </Small>
+                    )}
 
                     {error !== "" && <ErrorMessage>{error}</ErrorMessage>}
 
@@ -581,22 +609,16 @@ export function MesAnnonces() {
                         <Button type="submit" icon="check" disabled={saving}>
                             {saving ? "Enregistrement…" : "Enregistrer"}
                         </Button>
-                        <Button
-                            variant="secondary"
-                            icon="visibility"
-                            onClick={(event) => setPreviewRect(event.currentTarget.getBoundingClientRect())}
-                        >
-                            Aperçu
-                        </Button>
                         <Button variant="secondary" onClick={cancel}>
                             Annuler
                         </Button>
                     </div>
                 </form>
+                </div>
 
                 {previewRect && (
                     <AnnonceModal
-                        annonce={withDerivedDetails(draftToAnnonce(draft, annonces.find((a) => a.id === draft.id)?.imageUrls[0]))}
+                        annonce={withDerivedDetails(draftToAnnonce(draft, savedImageUrl))}
                         accent={DEFAULT_ACCENT}
                         originRect={previewRect}
                         onClose={() => setPreviewRect(null)}
@@ -662,46 +684,24 @@ export function MesAnnonces() {
                                 </Label>
                                 <StatusBadge status={annonce.status} />
                             </div>
-                            <div className="flex items-start gap-4">
+                            {/* Texte à gauche, carte du tableau en miniature à droite (en dessous sur mobile). Clic = fiche complète. */}
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                                     <Subtitle>{annonce.titre}</Subtitle>
                                     {/* Même style que <Body color="muted">, limité à 3 lignes. */}
                                     <p className="line-clamp-3 font-serif text-[16px] leading-[24px] text-foreground/70">
                                         {annonce.descriptionCourte || annonce.descriptionLongue}
                                     </p>
+                                    <Small color="muted">{metaOf(annonce)}</Small>
                                 </div>
-                                {annonce.imageUrls.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setZoomedImage({ src: annonce.imageUrls[0], alt: annonce.titre })}
-                                        aria-label="Agrandir la photo"
-                                        className="shrink-0 cursor-zoom-in"
-                                    >
-                                        <img
-                                            src={annonce.imageUrls[0]}
-                                            alt=""
-                                            className="h-24 w-24 rounded-sm object-cover"
-                                        />
-                                    </button>
-                                )}
+                                <AnnonceThumbnail
+                                    annonce={myAnnonceToAnnonce(annonce)}
+                                    onOpen={(shown, rect) => setListPreview({ annonce: shown, rect })}
+                                />
                             </div>
-                            <Small color="muted">{metaOf(annonce)}</Small>
 
-                            {/* Barre d'actions : aperçu à gauche, modifier / supprimer à droite. */}
-                            <div className="mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-foreground/10 pt-4">
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    icon="visibility"
-                                    onClick={(event) =>
-                                        setListPreview({
-                                            annonce: myAnnonceToAnnonce(annonce),
-                                            rect: event.currentTarget.getBoundingClientRect(),
-                                        })
-                                    }
-                                >
-                                    Aperçu
-                                </Button>
+                            {/* Barre d'actions : supprimer / modifier à droite. */}
+                            <div className="mt-1 flex flex-wrap items-center justify-end gap-3 border-t border-foreground/10 pt-4">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Button size="sm" variant="secondary" icon="delete" onClick={() => handleDelete(annonce)}>
                                         Supprimer
@@ -723,10 +723,6 @@ export function MesAnnonces() {
                     originRect={listPreview.rect}
                     onClose={() => setListPreview(null)}
                 />
-            )}
-
-            {zoomedImage && (
-                <ImageLightbox src={zoomedImage.src} alt={zoomedImage.alt} onClose={() => setZoomedImage(null)} />
             )}
         </div>
     );

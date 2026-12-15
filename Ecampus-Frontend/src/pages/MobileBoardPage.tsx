@@ -72,7 +72,7 @@ export function MobileBoardPage({ annonces, accent, tilt, seed, onOpen }: Mobile
         <h1 className="sr">Panneaux d'annonces</h1>
         <div style={{ display: 'flex', height: '100%', transform: `translateX(${-index * 100}%)`, transition: 'transform .5s cubic-bezier(.2,.8,.2,1)' }}>
           {panels.map((panel, i) => (
-            <MobilePanel key={panel.title} index={i} current={index} total={total} title={panel.title}>
+            <MobilePanel key={panel.title} index={i} current={index} total={total} title={panel.title} scroll={panel.scroll}>
               {panel.slots.map((slot, k) => {
                 if (slot.annonceId === null) return <EmptySlot key={`empty-${k}`} col={slot.col} row={slot.row} />
                 const annonce = byId.get(slot.annonceId)
