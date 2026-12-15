@@ -4,6 +4,7 @@ import { changerPriorite, declinerAnnonce, remettreEnAttente, validerAnnonce } f
 import { ouvrirConversation } from "../api/messagerie.ts";
 import { fetchTemplates } from "../api/templates.ts";
 import { useAuth } from "../auth/AuthContext.tsx";
+import { AnnonceThumbnail } from "../components/AnnonceThumbnail.tsx";
 import { Button } from "../components/Button.tsx";
 import { Card } from "../components/Card.tsx";
 import { AnnonceModal } from "../components/detail/AnnonceModal.tsx";
@@ -118,6 +119,14 @@ export function Administration() {
     const [priorities, setPriorities] = useState<Record<string, NiveauPriorite>>({});
     function priorityOf(id: string): NiveauPriorite {
         return priorities[id] ?? "STANDARD";
+    }
+
+    /**
+     * Annonce telle qu'elle sera affichée : en attente, avec l'importance choisie dans le menu
+     * (pour voir le rendu avant de valider) ; sinon telle quelle.
+     */
+    function previewOf(annonce: Annonce): Annonce {
+        return statusOf(annonce) === "pending" ? { ...annonce, niveauPriorite: priorityOf(annonce.id) } : annonce;
     }
 
     /** Annonce en cours de validation ou de refus : ses boutons sont désactivés. */
@@ -249,12 +258,21 @@ export function Administration() {
                                     <Label color="primary">{CATEGORY_LABELS[annonce.categorie]}</Label>
                                     <StatusBadge status={status} />
                                 </div>
-                                <Subtitle>{annonce.titre}</Subtitle>
-                                {/* Même style que <Body color="muted">, limité à 3 lignes : le texte complet est dans l'aperçu. */}
-                                <p className="line-clamp-3 font-serif text-[16px] leading-[24px] text-foreground/70">
-                                    {annonce.descriptionCourte || annonce.descriptionLongue}
-                                </p>
-                                <Small color="muted">{meta(annonce)}</Small>
+                                {/* Texte à gauche, carte du tableau en miniature à droite (en dessous sur mobile). */}
+                                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                                    <div className="flex min-w-0 flex-1 flex-col gap-3">
+                                        <Subtitle>{annonce.titre}</Subtitle>
+                                        {/* Même style que <Body color="muted">, limité à 3 lignes : le texte complet est dans l'aperçu. */}
+                                        <p className="line-clamp-3 font-serif text-[16px] leading-[24px] text-foreground/70">
+                                            {annonce.descriptionCourte || annonce.descriptionLongue}
+                                        </p>
+                                        <Small color="muted">{meta(annonce)}</Small>
+                                    </div>
+                                    <AnnonceThumbnail
+                                        annonce={previewOf(annonce)}
+                                        onOpen={(shown, rect) => setPreview({ annonce: shown, rect })}
+                                    />
+                                </div>
 
                                 {/* Barre d'actions : outils à gauche, décision à droite. */}
                                 <div className="mt-1 border-t border-foreground/10 pt-4">
@@ -286,12 +304,7 @@ export function Administration() {
                                                     icon="visibility"
                                                     onClick={(event) =>
                                                         setPreview({
-                                                            // En attente : l'aperçu montre l'importance choisie dans le menu,
-                                                            // pour voir le rendu avant de valider.
-                                                            annonce:
-                                                                status === "pending"
-                                                                    ? { ...annonce, niveauPriorite: priorityOf(annonce.id) }
-                                                                    : annonce,
+                                                            annonce: previewOf(annonce),
                                                             rect: event.currentTarget.getBoundingClientRect(),
                                                         })
                                                     }

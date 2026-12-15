@@ -16,6 +16,7 @@ import { StatusBadge, type Status } from "../components/StatusBadge.tsx";
 import { Textarea } from "../components/Textarea.tsx";
 import { Body, Label, Small, Subtitle, Title } from "../components/Typography.tsx";
 import { AnnonceModal } from "../components/detail/AnnonceModal.tsx";
+import { ImageLightbox } from "../components/detail/ImageLightbox.tsx";
 import { DEFAULT_ACCENT } from "../theme/tokens.ts";
 import { withDerivedDetails } from "../utils/derivedDetails.ts";
 import { matchesText } from "../utils/search.ts";
@@ -312,6 +313,8 @@ export function MesAnnonces() {
     const [search, setSearch] = useState("");
     /** Annonce de la liste ouverte en aperçu, avec la position du bouton (pour l'animation). */
     const [listPreview, setListPreview] = useState<{ annonce: Annonce; rect: DOMRect } | null>(null);
+    /** Photo d'une annonce de la liste affichée en plein écran (clic sur sa vignette). */
+    const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
     const location = useLocation();
     // Chaque clic sur « Publier une annonce » crée une navigation avec une clé unique.
     // On ouvre le formulaire une seule fois par clé (sinon il se rouvrirait après « Annuler »).
@@ -668,11 +671,18 @@ export function MesAnnonces() {
                                     </p>
                                 </div>
                                 {annonce.imageUrls.length > 0 && (
-                                    <img
-                                        src={annonce.imageUrls[0]}
-                                        alt=""
-                                        className="h-24 w-24 shrink-0 rounded-sm object-cover"
-                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setZoomedImage({ src: annonce.imageUrls[0], alt: annonce.titre })}
+                                        aria-label="Agrandir la photo"
+                                        className="shrink-0 cursor-zoom-in"
+                                    >
+                                        <img
+                                            src={annonce.imageUrls[0]}
+                                            alt=""
+                                            className="h-24 w-24 rounded-sm object-cover"
+                                        />
+                                    </button>
                                 )}
                             </div>
                             <Small color="muted">{metaOf(annonce)}</Small>
@@ -713,6 +723,10 @@ export function MesAnnonces() {
                     originRect={listPreview.rect}
                     onClose={() => setListPreview(null)}
                 />
+            )}
+
+            {zoomedImage && (
+                <ImageLightbox src={zoomedImage.src} alt={zoomedImage.alt} onClose={() => setZoomedImage(null)} />
             )}
         </div>
     );

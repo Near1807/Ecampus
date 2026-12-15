@@ -10,6 +10,7 @@ import { Pin } from '../ui/Pin'
 import { Tag } from '../ui/Tag'
 import { ContactAuthorButton } from './ContactAuthorButton'
 import { heroTone } from './heroTone'
+import { ImageLightbox } from './ImageLightbox'
 import { useDialogBehavior } from './useDialogBehavior'
 
 interface AnnonceModalProps {
@@ -84,6 +85,8 @@ export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: 
   const started = useRef(false)
   const reduceMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [shown, setShown] = useState(false)
+  /** Photo affichée en plein écran ? */
+  const [zoomed, setZoomed] = useState(false)
   const titleId = useId()
 
   /** Décalage et échelle pour que la fiche « se pose » exactement sur la carte d'origine. */
@@ -265,7 +268,14 @@ export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: 
 
               {d.imageUrl && (
                 <figure style={{ flex: '0 0 auto', width: 'min(260px, 100%)', margin: 0, padding: '10px 10px 14px', background: '#FBFAF6', color: '#2A241B', boxShadow: '0 14px 28px -10px rgba(40,20,5,.55)', transform: 'rotate(2deg)' }}>
-                  <img src={d.imageUrl} alt={d.imageAlt ?? annonce.titre} style={{ display: 'block', width: '100%', height: 220, objectFit: 'cover', objectPosition: '40% 50%' }} />
+                  <button
+                    type="button"
+                    onClick={() => setZoomed(true)}
+                    aria-label="Agrandir la photo"
+                    style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', cursor: 'zoom-in' }}
+                  >
+                    <img src={d.imageUrl} alt={d.imageAlt ?? annonce.titre} style={{ display: 'block', width: '100%', height: 220, objectFit: 'cover', objectPosition: '40% 50%' }} />
+                  </button>
                   {d.lieu && (
                     <figcaption style={{ marginTop: 8, fontFamily: MONO, fontSize: 11, letterSpacing: '.04em', textTransform: 'uppercase', color: '#5E5648' }}>
                       {d.lieu}
@@ -375,6 +385,10 @@ export function AnnonceModal({ annonce, accent, originRect, onClose, actions }: 
           </button>
         </div>
       </div>
+
+      {zoomed && d.imageUrl && (
+        <ImageLightbox src={d.imageUrl} alt={d.imageAlt ?? annonce.titre} onClose={() => setZoomed(false)} />
+      )}
     </div>,
     document.body,
   )
