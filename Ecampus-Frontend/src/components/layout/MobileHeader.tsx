@@ -30,7 +30,7 @@ export function MobileHeader({ accent }: { accent: string }) {
       ) : (
         <Link to="/" style={{ display: 'flex', flexDirection: 'column', gap: 2, textDecoration: 'none', color: CREAM }}>
           <span style={{ fontFamily: ANTON, fontSize: 26, lineHeight: 1, letterSpacing: '.01em' }}>
-            E<span style={{ color: accent }}>-</span>camarade
+            E<span style={{ color: accent }}>-CAMpus</span>
           </span>
           <span style={{ fontFamily: MONO, fontSize: 10.5, letterSpacing: '.04em', color: 'rgba(255,244,226,.68)' }}>{formatDateShort()}</span>
         </Link>

@@ -643,7 +643,7 @@ Affiche la date du jour, les boutons de filtre (depuis `config/categories.ts`) e
 | `onChange` | appelée au clic sur un filtre |
 
 ### `MobileHeader` — en-tête mobile
-Logo « E-camarade », date courte, bouton de recherche. Prop : `accent`.
+Logo « E-CAMpus », date courte, bouton de recherche. Prop : `accent`.
 
 ### `MobilePanel` — un panneau du carrousel
 Plaque en laiton avec le titre et les points de pagination, puis la grille de liège (2 colonnes × 6 lignes).
