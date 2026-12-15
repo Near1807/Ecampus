@@ -46,6 +46,8 @@ export function layoutDesktop(annonces: Annonce[], seed = 0): Slot[] {
 export interface MobilePanelDef {
   title: string
   slots: Slot[]
+  /** true : panneau sans limite de hauteur, on le fait défiler verticalement. */
+  scroll?: boolean
 }
 
 interface PanelRule {
@@ -91,6 +93,18 @@ function toMobileSlot(p: Placement<Annonce | null>): Slot {
 /** Calcule les panneaux du carrousel mobile (grille 2 × 6, remplie depuis le coin haut gauche). */
 export function layoutMobile(annonces: Annonce[], seed = 0): MobilePanelDef[] {
   const panels: MobilePanelDef[] = []
+
+  // Premier panneau : toutes les annonces (« À la une » d'abord), sans limite de hauteur : il défile.
+  if (annonces.length > 0) {
+    const { placements } = packGrid<Annonce>({
+      cols: MOBILE_GRID.cols,
+      maxRows: Infinity,
+      items: sortByPriority(annonces),
+      shapesFor: (a) => shapesFor(a, MOBILE_SHAPES),
+      seed,
+    })
+    panels.push({ title: 'Toutes les annonces', scroll: true, slots: placements.map(toMobileSlot) })
+  }
 
   for (const rule of PANEL_RULES) {
     let queue: (Annonce | null)[] = sortByPriority(annonces.filter(rule.match))

@@ -118,7 +118,7 @@ export function Utilisateurs() {
                 <Title>Utilisateurs</Title>
                 {/* Passage d'une page de gestion à l'autre (seul accès sur mobile : la barre du bas est pleine). */}
                 <Button variant="secondary" icon="shield" onClick={() => navigate("/administration")}>
-                    Modération
+                    Administration
                 </Button>
             </div>
 

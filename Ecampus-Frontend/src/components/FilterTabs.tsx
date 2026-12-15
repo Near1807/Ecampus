@@ -15,7 +15,7 @@ interface FilterTabsProps<T extends string> {
 }
 
 const BASE =
-    "flex-1 cursor-pointer rounded-full px-3 py-1.5 text-center font-mono text-[13px] transition-colors";
+    "flex-1 cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 text-center font-mono text-[13px] transition-colors";
 const ACTIVE = BASE + " bg-surface font-medium text-foreground shadow-sm";
 const IDLE = BASE + " text-foreground/70 hover:text-foreground";
 
@@ -27,10 +27,11 @@ const IDLE = BASE + " text-foreground/70 hover:text-foreground";
  */
 export function FilterTabs<T extends string>({ label, options, value, onChange }: FilterTabsProps<T>) {
     return (
+        // Mobile : grille 2 × 2 (4 choix ne tiennent pas sur une ligne). Ordinateur : une seule pilule.
         <div
             role="group"
             aria-label={label}
-            className="flex items-center gap-1 rounded-full border border-foreground/10 bg-panel p-1"
+            className="grid grid-cols-2 items-center gap-1 rounded-2xl border border-foreground/10 bg-panel p-1 sm:flex sm:rounded-full"
         >
             {options.map((option) => (
                 <button

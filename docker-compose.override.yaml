@@ -27,6 +27,9 @@ services:
         - action: sync
           path: ./Ecampus-Frontend/public
           target: /app/public
+        - action: sync
+          path: ./Ecampus-Frontend/index.html
+          target: /app/index.html
         # Dépendances ou config : il faut reconstruire l'image
         - action: rebuild
           path: ./Ecampus-Frontend/package.json
