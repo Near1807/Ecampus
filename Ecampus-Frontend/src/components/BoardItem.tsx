@@ -6,8 +6,8 @@ import { withDerivedDetails } from '../utils/derivedDetails'
 
 /** Taille et place de la photo selon l'importance : plus l'annonce est importante, plus la photo est grande. */
 const PHOTO_STYLE: Record<NiveauPriorite, CSSProperties> = {
-  // Vignette qui dépasse du coin.
-  STANDARD: { top: -8, right: -8, width: 80, height: 80, padding: '4px 4px 10px', rotate: '4deg' },
+  // Vignette qui dépasse du coin bas droit, pour ne pas cacher le titre.
+  STANDARD: { bottom: -8, right: -8, width: 80, height: 80, padding: '4px 4px 10px', rotate: '4deg' },
   // En bas à droite, à l'intérieur de la carte, pour ne pas cacher le titre.
   HAUTE_PRIORITE: { bottom: 16, right: 16, width: '30%', maxWidth: 180, aspectRatio: '4 / 3', padding: '6px 6px 16px', rotate: '3deg' },
   A_LA_UNE: { bottom: 18, right: 18, width: '40%', maxWidth: 280, aspectRatio: '4 / 3', padding: '8px 8px 22px', rotate: '2.5deg' },
