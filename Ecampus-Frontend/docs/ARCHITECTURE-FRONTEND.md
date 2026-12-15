@@ -107,7 +107,6 @@ Ecampus-Frontend/
     │
     ├── components/
     │   ├── BoardItem.tsx            # place une annonce sur la grille
-    │   ├── EmptySlot.tsx            # « Place libre » (mobile, placée par l'algorithme)
     │   ├── ui/                      # briques visuelles
     │   │   ├── Pin.tsx              # punaise
     │   │   ├── Tape.tsx             # scotch
@@ -505,7 +504,7 @@ Le type `Slot` (consommé par `BoardItem`) :
 
 ```ts
 interface Slot {
-  annonceId: string | null   // id de l'annonce ; null = « Place libre » (mobile)
+  annonceId: string          // id de l'annonce
   col: string                // gridColumn, ex. '1 / span 3'
   row: string                // gridRow,    ex. '1 / span 4'
   tilt: number               // inclinaison en degrés
@@ -545,7 +544,6 @@ Chaque annonce a une liste de formes `cols × rows`, **de la plus souhaitée à 
 | template `ETIQUETTE` | 1×3 · 1×2 |
 | templates `POST_IT`, `NOTE_JOURNAL` | 1×2 · 1×3 |
 | template `POLAROID` | 1×3 |
-| « Place libre » | 1×3 · 1×2 |
 
 Sur mobile, la **densité** de la carte dépend de sa largeur : **2 colonnes → `md`**, **1 colonne → `sm`**. La carte « À la une » (`AFFICHE_UNE`) passe en variante `'minimal'` quand elle fait 2 lignes ou moins.
 
@@ -557,7 +555,7 @@ Chaque règle dit quelles annonces vont dans un panneau, et ce qu'on fait du sur
 |---|---|---|
 | À la une | priorité ≠ `STANDARD` | non affiché ici (l'annonce reste visible dans son panneau de catégorie) |
 | Événements | `EVENEMENT` | nouveau panneau « Événements (2) », etc. |
-| Objets trouvés | `OBJET_TROUVE`, `OBJET_A_DONNER` (+ une « Place libre » s'il reste de la place) | nouveau panneau |
+| Objets trouvés | `OBJET_TROUVE`, `OBJET_A_DONNER` | nouveau panneau |
 | Journal | `JOURNAL` | nouveau panneau |
 | Appels à projet | `APPEL_A_PROJET` | nouveau panneau |
 | Autres annonces | toutes les autres catégories | nouveau panneau |
@@ -608,7 +606,7 @@ L'inclinaison n'est plus saisie à la main : `tiltFor(id)` (dans `layout/slot.ts
 
 ## 10. Components de layout
 
-Dossier `components/layout/`, plus `BoardItem` et `EmptySlot` à la racine de `components/`.
+Dossier `components/layout/`, plus `BoardItem` à la racine de `components/`.
 
 ### `BoardItem` — place une annonce
 ```tsx
@@ -625,9 +623,6 @@ Rôle : crée le conteneur de grille (`gridColumn`, `gridRow`), applique l'incli
 | `dimmed` | estompe l'annonce (filtre actif sur une autre catégorie) |
 
 Ajoute la classe CSS `wide` quand `slot.wide` est vrai.
-
-### `EmptySlot` — « Place libre »
-Cadre en pointillés avec un bouton « + Publier ». Reçoit `col` et `row`. Placé par l'algorithme dans le panneau « Objets trouvés » du mobile, s'il reste de la place.
 
 ### `TopBar` — barre du haut (desktop)
 Logo « E-CAMpus », navigation (Tableau / Mes annonces / Modération + badge Admin), champ de recherche, bouton « Publier une annonce », bouton compte. Prop : `accent`.
@@ -683,7 +678,6 @@ const TILT = true               // inclinaison des annonces
 - **Navigation** : flèches gauche/droite, ou **glisser** de plus de **45 px** ; la navigation est **circulaire** (le dernier panneau ramène au premier).
 - Les panneaux sont côte à côte dans un conteneur déplacé par `translateX(-index * 100%)` (transition 0,5 s).
 - Les panneaux sont calculés par `layoutMobile(annonces, seed)` (voir [§9.4](#94-les-panneaux-mobile-panel_rules-dans-layoutboardts)).
-- Les slots avec `annonceId: null` affichent `EmptySlot`.
 - Conteneur : largeur max 430 px, hauteur `100dvh` (minimum 600 px).
 
 ---
@@ -769,7 +763,7 @@ La première forme de la liste est la préférée ; les suivantes servent quand 
 `layout/shapes.ts` : `DESKTOP_GRID.maxRows` (ex. `8`). Les annonces qui ne tiennent pas ne sont alors pas affichées. `Infinity` = le tableau grandit autant que nécessaire.
 
 ### Changer le contenu des panneaux mobile
-`layout/board.ts`, tableau `PANEL_RULES` : pour chaque panneau, `title`, `match` (quelles annonces), `spill` (le surplus passe-t-il dans un panneau suivant ?) et `placeLibre`.
+`layout/board.ts`, tableau `PANEL_RULES` : pour chaque panneau, `title`, `match` (quelles annonces) et `spill` (le surplus passe-t-il dans un panneau suivant ?).
 
 ### Ajouter un panneau mobile
 Ajoute une règle à `PANEL_RULES` :

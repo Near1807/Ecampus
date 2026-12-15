@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { BoardItem, type OpenHandler } from '../components/BoardItem'
-import { EmptySlot } from '../components/EmptySlot'
 import { MobileHeader } from '../components/layout/MobileHeader'
 import { MobilePanel } from '../components/layout/MobilePanel'
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/ui/icons'
@@ -74,7 +73,6 @@ export function MobileBoardPage({ annonces, accent, tilt, seed, onOpen }: Mobile
           {panels.map((panel, i) => (
             <MobilePanel key={panel.title} index={i} current={index} total={total} title={panel.title} scroll={panel.scroll}>
               {panel.slots.map((slot, k) => {
-                if (slot.annonceId === null) return <EmptySlot key={`empty-${k}`} col={slot.col} row={slot.row} />
                 const annonce = byId.get(slot.annonceId)
                 if (!annonce) return null
                 return (

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { getToken, logout } from "../api/auth";
+import { getToken, SESSION_EXPIRED_EVENT } from "../api/auth";
 import { fetchMe } from "../api/users";
 import { USE_MOCK } from "../config/mock";
 import type { CurrentUser } from "../types/user";
@@ -25,14 +25,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const ctrl = new AbortController();
     fetchMe(ctrl.signal)
       .then((me) => setUser(me))
-      .catch(() => {
-        // Token expiré ou invalide : on l'oublie, personne n'est connecté.
-        if (!ctrl.signal.aborted) logout();
-      })
+      // Token expiré ou invalide (401) : apiFetch l'a déjà oublié.
+      // Autre erreur (serveur qui se réveille…) : on garde le token, un rechargement suffira.
+      .catch(() => {})
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
+  }, []);
+
+  // Le back a refusé le token en cours de navigation : plus personne n'est connecté.
+  // RequireAuth renvoie alors vers le login (et revient ensuite à la page demandée).
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   return <AuthContext.Provider value={{ user, loading, setUser }}>{children}</AuthContext.Provider>;

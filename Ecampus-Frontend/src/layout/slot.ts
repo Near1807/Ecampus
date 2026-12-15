@@ -2,8 +2,7 @@ import type { Density } from '../theme/tokens'
 
 /** Emplacement calculé d'une annonce sur la grille (consommé par BoardItem). */
 export interface Slot {
-  /** null = emplacement vide « Place libre » (mobile) */
-  annonceId: string | null
+  annonceId: string
   /** gridColumn, ex. '1 / span 3' */
   col: string
   /** gridRow, ex. '1 / span 4' */
