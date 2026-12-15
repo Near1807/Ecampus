@@ -132,15 +132,21 @@ jobs:
       # /api/health renvoie le commit de CE déploiement (et que la base réponde).
       - name: Attendre que Render serve la nouvelle version
         env:
-          HEALTH_URL: ${{ vars.RENDER_BACKEND_URL }}/api/health
+          RENDER_BACKEND_URL: ${{ vars.RENDER_BACKEND_URL }}
         run: |
+          # ${…%/} retire un éventuel « / » final de la variable : « …com/ » + « /api »
+          # donnerait « //api/health », que Spring Security refuse (400).
+          HEALTH_URL="${RENDER_BACKEND_URL%/}/api/health"
+          BODY="$RUNNER_TEMP/health.json"
           for i in $(seq 1 60); do
-            version=$(curl -fsS --max-time 20 "$HEALTH_URL" 2>/dev/null | jq -r '.version' 2>/dev/null || true)
-            if [ "$version" = "$GITHUB_SHA" ]; then
+            rm -f "$BODY"
+            code=$(curl -sS --max-time 20 -o "$BODY" -w '%{http_code}' "$HEALTH_URL" 2>/dev/null || true)
+            version=$(jq -r '.version // empty' "$BODY" 2>/dev/null || true)
+            if [ "$code" = "200" ] && [ "$version" = "$GITHUB_SHA" ]; then
               echo "Render sert la version $GITHUB_SHA, base joignable."
               exit 0
             fi
-            echo "Essai $i/60 : version servie = ${version:-aucune réponse}"
+            echo "Essai $i/60 sur $HEALTH_URL : HTTP ${code:-000}, version servie = ${version:-aucune}"
             sleep 10
           done
           echo "::error::Après 10 minutes, Render ne sert pas la version $GITHUB_SHA (voir les logs Render)"
@@ -155,6 +161,11 @@ jobs:
       run:
         working-directory: Ecampus-Frontend
     steps:
+      # En premier : les « run » de ce job s'exécutent dans Ecampus-Frontend,
+      # dossier qui n'existe qu'une fois le code récupéré.
+      - name: Récupérer le code
+        uses: actions/checkout@v6
+
       - name: Vérifier les secrets et variables
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -167,9 +178,6 @@ jobs:
               exit 1
             fi
           done
-
-      - name: Récupérer le code
-        uses: actions/checkout@v6
 
       - name: Installer Node 24
         uses: actions/setup-node@v5

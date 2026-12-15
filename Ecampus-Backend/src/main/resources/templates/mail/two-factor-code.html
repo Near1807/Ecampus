@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code de connexion E-CAMPUS</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #171411;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #F7F1DF;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            margin: 40px auto;
+            background-color: #24211E;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .header {
+            text-align: center;
+            padding: 35px 20px 20px;
+        }
+
+        .logo {
+            font-size: 42px;
+            font-weight: 900;
+            letter-spacing: -2px;
+            color: #B94A2E;
+        }
+
+        .logo span {
+            color: #F7F1DF;
+        }
+
+        .subtitle {
+            color: #AAA49A;
+            font-size: 11px;
+            letter-spacing: 3px;
+            margin-top: 8px;
+        }
+
+        .content {
+            padding: 30px 35px 40px;
+        }
+
+        h1 {
+            font-size: 27px;
+            margin-bottom: 15px;
+        }
+
+        p {
+            color: #C5BFB5;
+            font-size: 15px;
+            line-height: 1.7;
+        }
+
+        .code-box {
+            background-color: #302C28;
+            border: 1px solid #514A43;
+            border-radius: 10px;
+            text-align: center;
+            padding: 25px 10px;
+            margin: 30px 0;
+        }
+
+        .code {
+            font-size: 36px;
+            font-weight: bold;
+            letter-spacing: 10px;
+            color: #E05A36;
+        }
+
+        .expiration {
+            text-align: center;
+            font-size: 13px;
+            color: #AAA49A;
+        }
+
+        .warning {
+            background-color: #30251F;
+            border-left: 4px solid #B94A2E;
+            padding: 15px;
+            margin-top: 25px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #D0C6B9;
+        }
+
+        .footer {
+            border-top: 1px solid #403A34;
+            padding: 25px;
+            text-align: center;
+            color: #817B72;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        @media screen and (max-width: 600px) {
+            .container {
+                margin: 10px auto;
+                width: 95% !important;
+            }
+
+            .content {
+                padding: 25px 20px;
+            }
+
+            .logo {
+                font-size: 34px;
+            }
+
+            .code {
+                font-size: 29px;
+                letter-spacing: 7px;
+            }
+        }
+    </style>
+</head>
+<body>
+<table width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+        <td align="center">
+            <table class="container" cellpadding="0" cellspacing="0" border="0">
+
+                <!-- HEADER -->
+                <tr>
+                    <td class="header">
+                        <div class="logo"><span>E-</span>CAMPUS</div>
+                        <div class="subtitle">LE TABLEAU D'AFFICHAGE DE L'ECAM</div>
+                    </td>
+                </tr>
+
+                <!-- CONTENT -->
+                <tr>
+                    <td class="content">
+                        <h1>Votre code de connexion</h1>
+
+                        <p>Bonjour,</p>
+                        <p>Vous avez demandé à vous connecter à votre compte E-CAMPUS.</p>
+                        <p>Pour confirmer votre identité, veuillez utiliser le code suivant :</p>
+
+                        <!-- VERIFICATION CODE -->
+                        <div class="code-box">
+                            <div class="code">{{code}}</div>
+                        </div>
+
+                        <div class="expiration">
+                            Ce code expire dans <strong>{{minutes}}</strong> minutes.
+                        </div>
+
+                        <div class="warning">
+                            <strong>Conseil de sécurité</strong><br>
+                            Ne communiquez jamais ce code.
+                            L'équipe E-CAMPUS ne vous demandera jamais de le transmettre.
+                        </div>
+
+                        <p style="margin-top: 30px;">
+                            Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.
+                        </p>
+                        <p>À bientôt sur E-CAMPUS !</p>
+                    </td>
+                </tr>
+
+                <!-- FOOTER -->
+                <tr>
+                    <td class="footer">
+                        <strong>E-CAMPUS</strong><br>
+                        Le tableau d'affichage de l'ECAM<br>
+                        © 2026 E-CAMPUS - Tous droits réservés.
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
