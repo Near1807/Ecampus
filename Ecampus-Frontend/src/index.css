@@ -52,6 +52,23 @@ a:hover {
   }
 }
 
+/* La carte ne grandit pas avec son texte : elle garde la taille de sa case sur le tableau */
+.board-item > article {
+  min-height: 0;
+}
+
+/* Description d'une carte : elle prend la place qui reste et coupe le surplus
+   (le texte complet est dans la fiche détaillée). */
+.card-resume {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+/* Texte coupé (repéré par BoardItem) : fondu sur la dernière ligne visible */
+.card-resume[data-clipped] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent);
+}
+
 /* Un titre trop long pour sa carte passe à la ligne au lieu de dépasser */
 h2 {
   overflow-wrap: anywhere;

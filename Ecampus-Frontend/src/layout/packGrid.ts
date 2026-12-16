@@ -6,6 +6,10 @@
  * la file dont une forme (largeur × hauteur) tient dans la place disponible, en
  * essayant ses formes par ordre de préférence. Quand rien ne tient, la case reste
  * vide et on passe à la suivante. On continue tant qu'il reste de la place et des annonces.
+ *
+ * Finition (fillHoles) : les cases restées vides, y compris sous les colonnes plus courtes que
+ * les autres, sont recouvertes en agrandissant une carte voisine. Le tableau n'a plus de trous
+ * et son bas est droit.
  */
 
 export interface Shape {
@@ -31,6 +35,8 @@ export interface PackOptions<T> {
    * N-ième forme au plus (0 = jamais de compromis). Défaut : 1.
    */
   compromise?: number
+  /** Combler les trous en agrandissant les cartes voisines (voir fillHoles). Défaut : true. */
+  fill?: boolean
 }
 
 export interface Placement<T> extends Shape {
@@ -77,6 +83,7 @@ export function packGrid<T>({
   shapesFor,
   seed = 0,
   compromise = 1,
+  fill = true,
 }: PackOptions<T>): PackResult<T> {
   const rand = seed ? mulberry32(seed) : null
 
@@ -165,5 +172,73 @@ export function packGrid<T>({
 
   leftover.push(...queue.map((q) => q.item))
   const rows = placements.reduce((m, p) => Math.max(m, p.row + p.rows), 0)
+  if (fill) fillHoles(placements, cols, rows)
   return { placements, rows, leftover }
+}
+
+/* Agrandissement maximal d'une carte pour combler un trou, par rapport à sa forme d'origine. */
+const MAX_GROW_ROWS = 2
+const MAX_GROW_COLS = 1
+
+/**
+ * Recouvre les cases vides de la grille (jusqu'à la ligne `rows`) en agrandissant une carte voisine.
+ * Pour chaque trou, en balayant depuis le coin haut gauche, on essaie dans cet ordre :
+ * la carte au-dessus descend, la carte en dessous remonte, la carte à gauche s'élargit, la carte à droite s'élargit.
+ * Une carte ne grandit que si toute la nouvelle bande qu'elle couvre est vide.
+ * Un trou que personne ne peut combler (cartes déjà agrandies au maximum) reste vide.
+ * Modifie `placements` directement.
+ */
+function fillHoles<T>(placements: Placement<T>[], cols: number, rows: number): void {
+  const original = placements.map((p) => ({ rows: p.rows, cols: p.cols }))
+  const covers = (p: Placement<T>, r: number, c: number) =>
+    r >= p.row && r < p.row + p.rows && c >= p.col && c < p.col + p.cols
+  const isHole = (r: number, c: number) =>
+    r >= 0 && r < rows && c >= 0 && c < cols && !placements.some((p) => covers(p, r, c))
+  /** Les entiers de `from` à `from + n - 1`. */
+  const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i)
+
+  const growInto = (r: number, c: number): boolean => {
+    // 1. Verticalement : la carte garde sa largeur, elle gagne une ligne.
+    for (const [i, p] of placements.entries()) {
+      if (p.rows >= original[i].rows + MAX_GROW_ROWS || c < p.col || c >= p.col + p.cols) continue
+      const bandIsFree = range(p.col, p.cols).every((x) => isHole(r, x))
+      if (!bandIsFree) continue
+      if (p.row + p.rows === r) {
+        p.rows++ // la carte au-dessus descend
+        return true
+      }
+      if (p.row - 1 === r) {
+        p.row--
+        p.rows++ // la carte en dessous remonte
+        return true
+      }
+    }
+    // 2. Horizontalement : la carte garde sa hauteur, elle gagne une colonne.
+    for (const [i, p] of placements.entries()) {
+      if (p.cols >= original[i].cols + MAX_GROW_COLS || r < p.row || r >= p.row + p.rows) continue
+      const bandIsFree = range(p.row, p.rows).every((y) => isHole(y, c))
+      if (!bandIsFree) continue
+      if (p.col + p.cols === c) {
+        p.cols++ // la carte à gauche s'élargit
+        return true
+      }
+      if (p.col - 1 === c) {
+        p.col--
+        p.cols++ // la carte à droite s'élargit
+        return true
+      }
+    }
+    return false
+  }
+
+  // On recommence tant qu'un agrandissement a eu lieu : il peut en permettre un autre.
+  let changed = true
+  while (changed) {
+    changed = false
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (isHole(r, c) && growInto(r, c)) changed = true
+      }
+    }
+  }
 }

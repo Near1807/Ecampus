@@ -490,12 +490,13 @@ Les emplacements ne sont **plus écrits à la main** : un algorithme remplit la 
 6. **Rien ne tient** : la case reste **vide** et on passe à la suivante.
 7. **Pas de trou orphelin** : si, après placement, il reste de la largeur à droite et qu'**aucune autre annonce ne pourrait la combler**, la carte prend la forme **la plus large** possible.
 8. **Fin** : plus d'annonces, ou plus de place (`maxRows` sur mobile).
+9. **Finition (`fillHoles`)** : chaque case restée vide, y compris sous les colonnes plus courtes, est recouverte en agrandissant une carte voisine : celle du dessus descend, celle du dessous remonte, sinon celle de gauche ou de droite s'élargit. Une carte grandit d'au plus 2 lignes (`MAX_GROW_ROWS`) et 1 colonne (`MAX_GROW_COLS`). Résultat : pas de trous, et un bas de tableau droit. Désactivable avec l'option `fill: false`.
 
 ### 9.2 Les fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `layout/packGrid.ts` | Algorithme générique `packGrid({ cols, maxRows, items, shapesFor, seed, compromise })`, sans React. Renvoie `{ placements, rows, leftover }` |
+| `layout/packGrid.ts` | Algorithme générique `packGrid({ cols, maxRows, items, shapesFor, seed, compromise, fill })`, sans React. Renvoie `{ placements, rows, leftover }` |
 | `layout/shapes.ts` | Les **formes possibles** par priorité et par template, et les dimensions des grilles |
 | `layout/board.ts` | `layoutDesktop(annonces, seed)` et `layoutMobile(annonces, seed)` : transforment le résultat en `Slot[]` |
 | `layout/slot.ts` | Type `Slot` et `tiltFor(id)` (inclinaison stable) |
@@ -671,7 +672,8 @@ const TILT = true               // inclinaison des annonces
 - Calcule les emplacements avec `layoutDesktop(annonces, seed)` (mémoïsé) : remplissage automatique depuis le coin haut gauche (voir [§9](#9-placement-automatique-sur-la-grille-layout)).
 - Une annonce est **estompée** si `filter !== 'all'` et `annonce.categorie !== filter`.
 - Structure : `<header>` (`TopBar` + `FilterBar`) puis `<main>` avec le cadre en bois et la grille de liège.
-- Grille : 6 colonnes, `gridAutoRows: 'minmax(104px, auto)'` (les lignes font **au moins 104 px et grandissent si le contenu d'une carte est plus haut**, ce qui évite qu'une carte déborde sur ses voisines), `gap: 22`, `padding: 36`, largeur max du contenu 1440 px.
+- Grille : 6 colonnes, `gridAutoRows: 104` (lignes de **104 px fixes** : une carte garde la taille de sa case, même avec un long texte ; sinon toute la ligne s'étirerait avec elle), `gap: 22`, `padding: 36`, largeur max du contenu 1440 px.
+- Texte trop long : la description (classe `.card-resume`, dans `index.css`) est coupée, avec un fondu quand `BoardItem` détecte qu'elle déborde (`data-clipped`). Le texte complet est dans la fiche détaillée. Au-delà de 140 caractères (`LONG_TEXT` dans `layout/shapes.ts`), l'annonce essaie d'abord une forme plus haute.
 
 ### `pages/MobileBoardPage.tsx` — mobile
 - **État** : `index` (panneau courant) et `startX` (début du geste).
@@ -931,7 +933,7 @@ La base ne stocke que `id`, `code`, `nom`, `actif` : **le template lui-même est
 | Erreur TypeScript sur `.jpg` | types Vite absents | `tsconfig.app.json` doit contenir `"types": ["vite/client"]` |
 | « Impossible de charger les annonces (… 401 / 404) » | `VITE_USE_MOCK=false` sans endpoint ou sans auth | remettre le mode démo ou créer / ouvrir `GET /api/annonces` |
 | Une annonce n'apparaît pas | `validationStatus` ≠ `VALIDE` ; ou plus de place (`maxRows`) ; ou, sur mobile, panneau « À la une » plein (elle reste dans son panneau de catégorie) | vérifier le statut ; augmenter `maxRows` ; regarder le panneau de sa catégorie |
-| Des cartes en recouvrent d'autres | contenu plus haut que la case (écran étroit, texte long) ou inclinaison trop forte | vérifier `gridAutoRows: 'minmax(104px, auto)'` dans `BoardPage.tsx` ; réduire l'amplitude dans `tiltFor` ; ou `TILT = false` dans `App.tsx` |
+| Des cartes en recouvrent d'autres | contenu plus haut que la case qui ne se coupe pas (élément sans `.card-resume`) ou inclinaison trop forte | ajouter `className="card-resume"` au texte long de la carte ; réduire l'amplitude dans `tiltFor` ; ou `TILT = false` dans `App.tsx` |
 | Cases vides dans le tableau | pas assez d'annonces, ou aucune forme ne tient dans l'espace restant | ajouter des formes plus petites dans `layout/shapes.ts` ; essayer un autre `LAYOUT_SEED` |
 | Un titre sort de sa carte (mobile) | taille de titre trop grande pour la largeur de la carte (1 colonne = environ 130 px de texte) | réduire la taille de ce template pour la densité `sm` (ex. `pick(density, 52, 38, 26)`) |
 | Texte tronqué dans une carte | forme trop petite pour le contenu | retirer cette forme de `layout/shapes.ts` pour ce template |

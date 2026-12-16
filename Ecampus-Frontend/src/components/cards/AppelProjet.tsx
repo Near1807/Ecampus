@@ -95,6 +95,7 @@ export function AppelProjet({ annonce, density }: CardProps) {
               {annonce.titre}
             </h2>
             <p
+                className="card-resume"
               style={{
                 margin: 0,
                 fontFamily: MONO,
@@ -165,6 +166,7 @@ export function AppelProjet({ annonce, density }: CardProps) {
             {annonce.titre}
           </h2>
           <p
+              className="card-resume"
             style={{
               margin: 0,
               fontFamily: MONO,

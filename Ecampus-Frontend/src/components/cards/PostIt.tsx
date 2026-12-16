@@ -25,7 +25,7 @@ export function PostIt({ annonce, density }: CardProps) {
           {kickerOf(annonce, density)}
         </Tag>
         <h2 style={{ margin: lg ? 0 : '2px 0 0', fontFamily: FRAUNCES, fontStyle: 'italic', fontWeight: 500, fontSize: lg ? 19 : 15, lineHeight: 1.22 }}>{annonce.titre}</h2>
-        {lg && <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 13, lineHeight: 1.35 }}>{resumeOf(annonce)}</p>}
+        {lg && <p className="card-resume" style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 13, lineHeight: 1.35 }}>{resumeOf(annonce)}</p>}
         <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', alignSelf: 'flex-start', rotate: ctaTilt(annonce), fontFamily: MONO, fontSize: lg ? 12 : 11.5, color: '#2B2410' }}>{d.ctaLabel}</a>
       </div>
     </article>

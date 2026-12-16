@@ -98,7 +98,7 @@ export function AfficheUne({ annonce, accent, density, variant }: CardProps) {
             <span style={{ display: 'block', color: 'transparent', WebkitTextStroke: `${lg ? 2 : 1.5}px ${CREAM}` }}>{d.sousTitre}</span>
           )}
         </h2>
-        <p style={{ margin: 0, maxWidth: lg ? 470 : undefined, fontFamily: FRAUNCES, fontStyle: 'italic', fontSize: lg ? 19 : 14.5, lineHeight: 1.35 }}>
+        <p className="card-resume" style={{ margin: 0, maxWidth: lg ? 470 : undefined, fontFamily: FRAUNCES, fontStyle: 'italic', fontSize: lg ? 19 : 14.5, lineHeight: 1.35 }}>
           {resumeOf(annonce)}
         </p>
         {/* Photo à gauche (photoAGauche) : bouton et date passent à droite, la date sous le bouton.

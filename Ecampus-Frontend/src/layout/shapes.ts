@@ -1,4 +1,5 @@
 import { templateCodeOf } from '../components/cards/registry'
+import { resumeOf } from '../components/cards/types'
 import type { Annonce, NiveauPriorite } from '../types/annonce'
 import type { Shape } from './packGrid'
 
@@ -61,7 +62,17 @@ export const MOBILE_SHAPES: ShapeTable = {
   },
 }
 
+/**
+ * Au-delà de ce nombre de caractères, le texte de la carte ne tient plus dans une case de 2 lignes de haut :
+ * l'annonce essaie d'abord une forme plus haute (ex. 1×3 au lieu de 1×2). Le surplus éventuel est coupé avec un fondu.
+ */
+const LONG_TEXT = 140
 
 export function shapesFor(annonce: Annonce, table: ShapeTable): Shape[] {
-  return table.byTemplate[templateCodeOf(annonce)] ?? table.byPriority[annonce.niveauPriorite]
+  const shapes = table.byTemplate[templateCodeOf(annonce)] ?? table.byPriority[annonce.niveauPriorite]
+  if (resumeOf(annonce).length <= LONG_TEXT) return shapes
+  // Texte long : la forme de même largeur mais plus haute passe en premier, si elle existe.
+  const first = shapes[0]
+  const taller = shapes.find((s) => s.cols === first.cols && s.rows > first.rows)
+  return taller ? [taller, ...shapes.filter((s) => s !== taller)] : shapes
 }
