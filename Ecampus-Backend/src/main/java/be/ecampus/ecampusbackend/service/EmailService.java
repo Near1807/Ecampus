@@ -29,14 +29,14 @@ public class EmailService {
 
     // Client Resend : null si aucune cle API n'est configuree (ReSend_API absent du .env).
     private final Resend resend;
-    // Expediteur Resend : doit appartenir au domaine verifie chez Resend (ecampus-new.be).
+    // Expediteur Resend : doit appartenir au domaine verifie chez Resend (ecampus-news.be).
     private final String resendFrom;
 
     @Autowired
     public EmailService(JavaMailSender mailSender,
                         @Value("${app.mail.from:no-reply@ecampus.local}") String from,
                         @Value("${ReSend_API:}") String resendApiKey,
-                        @Value("${app.mail.resend-from:Ecampus <no-reply@ecampus-new.be>}") String resendFrom) {
+                        @Value("${app.mail.resend-from:Ecampus <no-reply@ecampus-news.be>}") String resendFrom) {
         this(mailSender, from, resendApiKey == null || resendApiKey.isBlank() ? null : new Resend(resendApiKey), resendFrom);
     }
 

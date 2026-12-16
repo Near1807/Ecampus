@@ -2,4 +2,8 @@
 node_modules/
 .idea/
 supabase/snippets/
+# Fichiers d'environnement : jamais versionnés, sauf les modèles *.example
 .env
+.env.*
+!.env.example
+!.env.*.example

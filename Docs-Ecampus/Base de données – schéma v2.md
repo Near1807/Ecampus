@@ -2,6 +2,18 @@
 
 Nov 6, 2026 · @Le T
 
+> [!IMPORTANT]
+> **La source de vérité est [`supabase/migrations/`](../supabase/migrations)**, pas ce document. Il décrit la conception du schéma et la migration initiale. Depuis, ces migrations l'ont complété :
+>
+> | Migration | Changement |
+> | --- | --- |
+> | `20261120120000_seed_templates.sql` | Les 12 modèles d'affichage (ids 1 à 12) en plus de `STANDARD` (id 0) |
+> | `20261205230249_users.sql` | `users.two_factor_enabled` vaut `TRUE` par défaut (le backend l'active aussi pour chaque nouveau compte) |
+> | `20261206120000_create_annonces_bucket.sql` | Bucket Storage public `annonces` : 10 Mo maximum, JPEG, PNG ou WebP |
+> | `20261211120000_add_lien_annonces.sql` | Colonne `annonces.lien` (`VARCHAR(2048)`, facultative, doit commencer par `http://` ou `https://`) |
+>
+> `users.two_factor_secret` existe mais n'est pas utilisé : les codes 2FA sont envoyés par e-mail et gardés en mémoire par le backend.
+
 ## 1. Cardinalités définitives
 
 Les anciennes tables USERS, ADMINS et SUPERADMINS forment une seule table USERS portant un rôle (USER, ADMIN ou SUPERADMIN). Une table IMAGES s'ajoute pour les photos des annonces, et une table TEMPLATES liste les modèles d'affichage qu'une annonce peut utiliser.
@@ -96,6 +108,7 @@ erDiagram
         string titre
         text description_courte
         text description_longue
+        string lien
         string niveau_priorite
         string validation_status
         datetime created_at
@@ -178,7 +191,7 @@ La colonne `updated_at` a été retirée : une seule date « modifié le » sans
 
 ## Code PostgreSQL
 
-À exécuter dans le SQL Editor de Supabase. À lancer sur une base vide : l'ordre compte, une table doit exister avant d'être référencée par une clé étrangère. Pour une base qui a déjà la version précédente, on lance le script de migration à la place.
+Copie de lecture du schéma initial (`20261107233918_initial_schema.sql`), sans les migrations suivantes listées en haut de ce document. **Ne l'exécutez pas à la main** : en local, `npx supabase db reset` rejoue toutes les migrations ; en production, le CD les applique avec `supabase db push`. Pour changer le schéma, créez une nouvelle migration (voir [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ```sql
 -- =============================================================================

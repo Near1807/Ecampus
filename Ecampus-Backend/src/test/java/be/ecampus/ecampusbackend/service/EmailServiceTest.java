@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 class EmailServiceTest {
 
     private static final String FROM = "no-reply@ecampus.local";
-    private static final String RESEND_FROM = "eCampus <no-reply@ecampus-new.be>";
+    private static final String RESEND_FROM = "eCampus <no-reply@ecampus-news.be>";
 
     @Mock
     private JavaMailSender mailSender;
