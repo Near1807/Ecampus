@@ -567,7 +567,7 @@ npx supabase start     # PostgreSQL, Studio, Storage, Mailpit
 npx supabase db reset  # optionnel : vide la base locale, rejoue les migrations et charge seed.sql
 ```
 
-### Option A : avec Docker (recommandé)
+Lancez ensuite Docker et entrez y la commande suivante
 
 ```bash
 docker compose up -d --build
@@ -583,27 +583,6 @@ docker compose -f docker-compose.yaml up -d --build
 docker compose logs -f backend   # logs du backend
 docker compose down              # tout arrêter
 ```
-
-### Option B : sans Docker
-
-Le backend lit le fichier `.env` du dossier depuis lequel il est lancé : copiez-le d'abord dans `Ecampus-Backend/`.
-
-```bash
-cp .env Ecampus-Backend/.env
-cd Ecampus-Backend
-./mvnw spring-boot:run          # Windows : .\mvnw.cmd spring-boot:run
-```
-
-Dans un second terminal :
-
-```bash
-cd Ecampus-Frontend
-npm install
-npm run dev                     # http://localhost:5173
-```
-
-> [!TIP]
-> En local, les codes de double authentification ne partent pas vers une vraie boîte mail : ils arrivent dans Mailpit, sur http://localhost:54324.
 
 ---
 
