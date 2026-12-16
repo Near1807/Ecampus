@@ -1,12 +1,25 @@
-import { ANTON, CREAM, FRAUNCES, MONO } from '../../theme/tokens'
+import type { CSSProperties } from 'react'
+import { ANTON, CREAM, FRAUNCES, MONO, pick, type Density } from '../../theme/tokens'
 import { Pin } from '../ui/Pin'
 import { Tag } from '../ui/Tag'
 import { kickerOf, type CardProps } from './types'
+
+/** Titre sobre (importance Standard) : police du texte, couleur crème, taille raisonnable. */
+const CALM_TITLE = (density: Density): CSSProperties => ({
+  margin: 0,
+  fontFamily: FRAUNCES,
+  fontWeight: 600,
+  fontSize: pick(density, 24, 22, 18),
+  lineHeight: 1.15,
+  color: CREAM,
+})
 
 /** Template AFFICHE_SOMBRE — affiche sombre (conférence). */
 export function AfficheSombre({ annonce, accent, density }: CardProps) {
   const d = annonce.details ?? {}
   const lg = density === 'lg'
+  // Importance Standard : le grand titre en majuscules prend trop de place, on garde un titre sobre.
+  const calm = annonce.niveauPriorite === 'STANDARD'
   return (
     <article
       style={{
@@ -25,7 +38,9 @@ export function AfficheSombre({ annonce, accent, density }: CardProps) {
         <Tag fontSize={lg ? 11 : 10} padding={lg ? '4px 8px' : '2px 6px'} border="1px solid rgba(255,244,226,.7)" alignSelf="flex-start">
           {kickerOf(annonce, density)}
         </Tag>
-        <h2 style={{ margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: lg ? 32 : 22, lineHeight: 0.92, textTransform: 'uppercase' }}>{annonce.titre}</h2>
+        <h2 style={calm ? CALM_TITLE(density) : { margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: lg ? 32 : 22, lineHeight: 0.92, textTransform: 'uppercase' }}>
+          {annonce.titre}
+        </h2>
         <div style={{ width: lg ? 48 : 30, height: 4, background: accent }} />
         {lg ? (
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
