@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import type { Annonce, NiveauPriorite } from '../types/annonce'
 import type { Slot } from '../layout/slot'
 import { resolveCard, templateCodeOf } from './cards/registry'
@@ -37,6 +37,26 @@ export function BoardItem({ slot, annonce, accent, tilt, dimmed = false, onOpen 
   const shown = withDerivedDetails(annonce)
   const afficheUne = templateCodeOf(annonce) === 'AFFICHE_UNE'
   const ref = useRef<HTMLDivElement>(null)
+
+  // Repère les descriptions trop longues pour leur case (coupées par index.css, .card-resume)
+  // et leur ajoute l'attribut data-clipped : un fondu montre alors que le texte continue.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => {
+      el.querySelectorAll<HTMLElement>('.card-resume').forEach((p) => {
+        const clipped = p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1
+        p.toggleAttribute('data-clipped', clipped)
+      })
+    }
+    check()
+    // À refaire quand la taille change (fenêtre, filtre…) et quand les polices ont fini de charger.
+    const observer = new ResizeObserver(check)
+    observer.observe(el)
+    el.querySelectorAll('.card-resume').forEach((p) => observer.observe(p))
+    document.fonts.ready.then(check)
+    return () => observer.disconnect()
+  }, [annonce])
 
   const open = () => {
     if (onOpen && ref.current) onOpen(annonce, ref.current.getBoundingClientRect())

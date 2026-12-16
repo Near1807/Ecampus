@@ -58,7 +58,7 @@ export function AfficheCreme({ annonce, accent, density }: CardProps) {
         <h2 style={calm ? CALM_TITLE(density) : { margin: 0, fontFamily: ANTON, fontWeight: 400, fontSize: pick(density, 52, 38, 26), lineHeight: 0.92, textTransform: 'uppercase', color: accent }}>
           {annonce.titre}
         </h2>
-        <p style={{ margin: lg ? 0 : 'auto 0 0', fontFamily: FRAUNCES, fontSize: pick(density, 16, 14, 12.5), lineHeight: 1.35 }}>
+        <p className="card-resume" style={{ margin: lg ? 0 : 'auto 0 0', fontFamily: FRAUNCES, fontSize: pick(density, 16, 14, 12.5), lineHeight: 1.35 }}>
           {resumeOf(annonce)}
         </p>
         {lg && d.signature && (

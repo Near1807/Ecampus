@@ -38,7 +38,7 @@ export function JournalUne({ annonce, density }: CardProps) {
             </div>
           </div>
           <h2 style={{ margin: 0, fontFamily: FRAUNCES, fontWeight: 600, fontSize: 15, lineHeight: 1.17 }}>{annonce.titre}</h2>
-          <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 11.5, lineHeight: 1.45 }}>
+          <p className="card-resume" style={{ margin: 0, fontFamily: FRAUNCES, fontSize: 11.5, lineHeight: 1.45 }}>
             {resumeOf(annonce)}
           </p>
           <a href={d.ctaHref ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', alignSelf: 'flex-start', rotate: ctaTilt(annonce), fontFamily: MONO, fontSize: 11.5, color: '#1D1A16' }}>Lire →</a>
@@ -61,7 +61,7 @@ export function JournalUne({ annonce, density }: CardProps) {
           </div>
         </div>
         <h2 style={{ margin: 0, fontFamily: FRAUNCES, fontWeight: 600, fontSize: lg ? 22 : 19, lineHeight: 1.15 }}>{annonce.titre}</h2>
-        <p style={{ margin: 0, fontFamily: FRAUNCES, fontSize: lg ? 12.5 : 12, lineHeight: 1.5, columnCount: 2, columnGap: lg ? 16 : 14, columnRule: '1px solid rgba(29,26,22,.25)', textAlign: 'justify', hyphens: 'auto' }}>
+        <p className="card-resume" style={{ margin: 0, fontFamily: FRAUNCES, fontSize: lg ? 12.5 : 12, lineHeight: 1.5, columnCount: 2, columnGap: lg ? 16 : 14, columnRule: '1px solid rgba(29,26,22,.25)', textAlign: 'justify', hyphens: 'auto' }}>
           {resumeOf(annonce)}
         </p>
         <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
