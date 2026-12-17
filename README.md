@@ -85,7 +85,7 @@ Le navigateur ne contacte jamais le backend directement. Toutes les requêtes `/
 
 | Environnement | Adresse |
 | ------------- | ------- |
-| **Production** | https://ecampus-1hv.pages.dev/ |
+| **Production** | https://ecampus-1hv.pages.dev & https://www.ecampus-news.be |
 | **Docker (local)** | http://localhost:3000 |
 | **Développement (local)** | http://localhost:5173 |
 | **API (local)** | http://localhost:8080 |
@@ -766,4 +766,4 @@ Ce qui n'est pas fait, ou fonctionne avec une contrainte. Ce sont les premières
 | KENFACK FOKOUA Steve | Backend |
 | LEMAN Thomas | Base de données & Frontend |
 | LOYIM TCHIOFOUO Mike Branly | Frontend |
-| NOAH AWONO Charles | CI/CD |
+| NOAH AWONO Charles | Devops & Scrum master|
