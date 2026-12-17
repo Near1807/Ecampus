@@ -1,5 +1,13 @@
 # Authentification Ecampus : relecture, fonctionnement et plan 2FA
 
+> [!NOTE]
+> **Document historique.** Cette relecture décrit l'état du code au 04/12/2026. Depuis, ce qu'elle
+> signalait comme manquant a été fait : connexion par JWT (`POST /api/auth/login`), double
+> authentification par e-mail (`POST /api/auth/2fa/verify`), activée par défaut pour les nouveaux
+> comptes, et limitation à 5 échecs en 15 minutes. Les e-mails partent par Resend en production.
+> Pour le fonctionnement actuel, voir le [README](../README.md) et
+> [Swagger et authentification](../Docs-Ecampus/Swagger%20et%20authentification.md).
+
 > Relecture du back-end (`Ecampus-Backend`) au 04/12/2026, commit `dcee0de`.
 > J'ai aussi regardé la page `Login.tsx` du front et la migration SQL Supabase.
 

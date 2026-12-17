@@ -44,6 +44,7 @@ Le site web s'appuie sur une API REST Spring Boot et une base PostgreSQL héberg
 - [Organisation du dépôt](#organisation-du-dépôt)
 - [Intégration et déploiement continus](#intégration-et-déploiement-continus)
 - [Dépannage](#dépannage)
+- [Limites connues](#limites-connues)
 - [Reprendre le projet](#reprendre-le-projet)
 - [Auteurs](#auteurs)
 
@@ -69,12 +70,14 @@ Le navigateur ne contacte jamais le backend directement. Toutes les requêtes `/
 
 **Documentation détaillée :**
 
-- [Lancer le projet](Docs-Ecampus/Lancement.md)
+- [Lancer le projet](#lancer-le-projet) (dans ce fichier)
+- [Contribuer : circuit d'une modification, règles de `main`, recettes](CONTRIBUTING.md)
+- [Backend : commandes et organisation du code](Ecampus-Backend/README.md)
 - [Schéma de la base de données](Docs-Ecampus/Base%20de%20donne%CC%81es%20%E2%80%93%20sche%CC%81ma%20v2.md)
 - [Tester l'API avec Swagger](Docs-Ecampus/Swagger%20et%20authentification.md)
 - [Déploiement en production](Docs-Ecampus/Deploiement.md)
 - [Architecture du frontend](Ecampus-Frontend/docs/ARCHITECTURE-FRONTEND.md)
-- [Relecture de l'authentification](Ecampus-Backend/Responses.md)
+- [Relecture de l'authentification](Ecampus-Backend/Responses.md) (historique, décembre)
 
 ---
 
@@ -109,7 +112,7 @@ Le navigateur ne contacte jamais le backend directement. Toutes les requêtes `/
 
 ## Parcours administrateur
 
-Les comptes `ADMIN` et `SUPERADMIN` ont accès à deux pages supplémentaires. Le premier `SUPERADMIN` est créé au démarrage du backend à partir des variables d'environnement.
+Les comptes `ADMIN` et `SUPERADMIN` ont accès à deux pages supplémentaires. Le premier `SUPERADMIN` est créé au démarrage du backend à partir des variables d'environnement, si la base n'en contient encore aucun (voir [Comptes de test](#comptes-de-test)).
 
 1. **Administration** : toutes les annonces, réparties en onglets (en attente, acceptées, refusées, toutes), avec recherche et aperçu de chaque annonce dans son modèle.
 2. **Valider** une annonce en lui donnant une importance (standard, important, à la une), qui détermine sa taille sur le tableau, ou la **refuser**. Un administrateur ne modère jamais ses propres annonces.
@@ -137,7 +140,7 @@ L'API est exposée sous `/api`. Les routes protégées attendent un jeton d'acc�
 | Modération | `GET /api/annonces`, `GET /api/annonces/en-attente`, `PATCH /api/annonces/{id}/valider`, `/decliner`, `/priorite`, `/remettre-en-attente`, `POST /api/annonces/{id}/supprimer` | Admin |
 | Images | `POST /api/annonces/{id}/images`, `DELETE /api/images/{id}` | Auteur ou admin |
 | Messagerie | `POST /api/messagerie/annonces/{id}/ouvrir`, `GET /api/messagerie/users/{userId}/conversations`, `GET` et `POST /api/messagerie/conversations/{id}/messages`, `PATCH /api/messagerie/conversations/{id}/lire` | Participants et admins |
-| Divers | `GET /api/templates` (connecté), `GET /api/health` (public) | |
+| Divers | `GET /api/templates` (connecté), `GET /api/health` et `GET /api/boost` (public) | |
 
 La liste complète, avec les formats JSON, est disponible dans Swagger UI. Les routes publiques sont déclarées dans [`SecurityConfig.java`](Ecampus-Backend/src/main/java/be/ecampus/ecampusbackend/config/SecurityConfig.java).
 
@@ -515,56 +518,69 @@ flowchart TD
 | Photos | Fichiers dans Supabase Storage, métadonnées en base, une photo par annonce | La base reste légère ; le backend garde la cohérence entre fichiers et lignes |
 | Conteneurisation | Images Docker multi-étapes ; Docker Compose avec un mode développement (`watch`) | Environnement reproductible, images légères exécutées sans root |
 | Livraison | GitHub Actions : CI, déploiement enchaîné, revue de code par IA (Gemini), Dependabot | Chaque étape ne démarre que si la précédente a réussi |
-| Hébergement | Cloudflare Pages, Render et Supabase, en offre gratuite | Aucun coût pour un projet scolaire |
+| Hébergement | Cloudflare Pages, Render, Supabase et Resend, en offre gratuite | Seul le domaine d'envoi des e-mails (`ecampus-news.be`) est payant |
 
 ---
 
 ## Prérequis
 
+- [Git](https://git-scm.com/) ; sous Windows, les commandes de ce fichier se tapent dans **Git Bash**, installé avec Git
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), démarré
 - [Node.js](https://nodejs.org/) 24 ou plus récent
 - Java 21, uniquement pour lancer le backend hors Docker (le wrapper Maven `mvnw` est fourni)
-
-> [!IMPORTANT]
-> Le backend refuse de démarrer sans `ECAMPUS_JWT_SECRET` d'au moins 32 octets. Générez-en un avec `openssl rand -base64 48`.
 
 ---
 
 ## Installation locale
 
+À faire une seule fois, depuis la racine du projet :
+
 ```bash
 git clone https://github.com/Near1807/Ecampus.git
 cd Ecampus
-npm install            # installe la CLI Supabase (une seule fois)
+npm install                # installe la CLI Supabase
+npx supabase start         # 1re fois : télécharge les images (quelques minutes), applique les migrations et charge seed.sql
+npx supabase status        # affiche la clé SERVICE_ROLE_KEY (ou SECRET_KEY) à copier dans .env
 cp .env.example .env
+cp Ecampus-Frontend/.env.example Ecampus-Frontend/.env.local   # VITE_USE_MOCK=false : le front utilise l'API
 ```
 
-Variables à renseigner dans `.env` :
+Renseignez ensuite `.env` (chaque variable est commentée dans [`.env.example`](.env.example)) :
 
-| Variable | Rôle |
-| -------- | ---- |
-| `ECAMPUS_JWT_SECRET` | Secret de signature des jetons (obligatoire) |
-| `ECAMPUS_SUPERADMIN_MAIL`, `ECAMPUS_SUPERADMIN_PASSWORD` | Premier compte `SUPERADMIN`, créé au démarrage s'il n'en existe aucun (mot de passe de 8 à 72 caractères) |
-| `SUPABASE_SERVICE_KEY` | Clé `service_role` ou `sb_secret_…` affichée par `npx supabase status`, nécessaire pour les photos |
-| `ReSend_API` | Facultatif : envoi réel des e-mails via Resend ; sinon les e-mails arrivent dans Mailpit |
+| Variable | En local |
+| -------- | -------- |
+| `ECAMPUS_JWT_SECRET` | **Obligatoire** : au moins 32 octets, sinon le backend refuse de démarrer. Générer avec `openssl rand -base64 48` (Git Bash) |
+| `SUPABASE_SERVICE_KEY` | **Obligatoire pour les photos** : `SERVICE_ROLE_KEY` (`eyJ…`) ou `SECRET_KEY` (`sb_secret_…`) affichée par `npx supabase status` |
+| `ECAMPUS_SUPERADMIN_MAIL`, `ECAMPUS_SUPERADMIN_PASSWORD` | Inutiles en local : le compte n'est créé que si la base ne contient **aucun** `SUPERADMIN`, or le seed en crée déjà un (voir [Comptes de test](#comptes-de-test)). Indispensables en production |
+| `ReSend_API` | Facultatif : envoi réel des e-mails via Resend ; vide, les e-mails arrivent dans Mailpit |
 
-Pour que le frontend utilise l'API plutôt que les données de démo, créez aussi `Ecampus-Frontend/.env.local` :
+Sans Git Bash, le secret JWT peut aussi se générer dans PowerShell :
 
-```env
-VITE_USE_MOCK=false
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
-Les fichiers `.env` et `.env.local` sont ignorés par git : ne les versionnez jamais.
+Chaque fichier d'exemple existe en deux versions :
+
+| Fichier | Usage |
+| ------- | ----- |
+| [`.env.example`](.env.example) | Backend en développement : à copier en `.env` |
+| [`.env.prod.example`](.env.prod.example) | Backend en production : aide-mémoire des variables à saisir dans Render |
+| [`Ecampus-Frontend/.env.example`](Ecampus-Frontend/.env.example) | Frontend en développement : à copier en `.env.local` |
+| [`Ecampus-Frontend/.env.prod.example`](Ecampus-Frontend/.env.prod.example) | Frontend en production : variables de Cloudflare Pages |
+
+Les fichiers `.env`, `.env.local` et tous les autres `.env.*` sont ignorés par git : ne les versionnez jamais. Seuls les modèles `*.example` sont versionnés, et ils ne contiennent aucun secret.
 
 ---
 
 ## Lancer le projet
 
-Démarrez d'abord Supabase depuis la racine du projet :
+Supabase doit tourner. Relancez-le après chaque redémarrage du PC, depuis la racine du projet :
 
 ```bash
 npx supabase start     # PostgreSQL, Studio, Storage, Mailpit
-npx supabase db reset  # optionnel : vide la base locale, rejoue les migrations et charge seed.sql
+npx supabase db reset  # optionnel : EFFACE la base locale, rejoue les migrations et recharge seed.sql
+npx supabase stop      # arrêter Supabase (les données sont gardées)
 ```
 
 Lancez ensuite Docker et entrez y la commande suivante
@@ -601,6 +617,7 @@ cd Ecampus-Backend
 | Persistance | `repository/*RepositoryTest` (`@DataJpaTest`) | Mapping JPA et contraintes SQL sur la base locale, avec rollback après chaque test |
 | Sécurité | `controller/AuthSecurityTest` (`@WebMvcTest`) | Routes publiques et protégées, jetons expirés, signature invalide, jeton 2FA refusé |
 | Démarrage | `EcampusBackendApplicationTests` | Chargement complet du contexte Spring |
+| Données de dev | `config/SeedAccountsTest` | Les comptes de `seed.sql` acceptent le mot de passe documenté (hash `{bcrypt}`) |
 
 Côté frontend, `npm run lint` (Oxlint) et `npm run build` (qui vérifie aussi les types TypeScript) tournent à chaque pull request.
 
@@ -608,19 +625,21 @@ Côté frontend, `npm run lint` (Oxlint) et `npm run build` (qui vérifie aussi 
 
 ## Comptes de test
 
-**Compte d'administration :** le `SUPERADMIN` défini par `ECAMPUS_SUPERADMIN_MAIL` et `ECAMPUS_SUPERADMIN_PASSWORD`. La 2FA est activée sur ce compte : le code arrive dans Mailpit.
-
-**Comptes de développement** créés par `npx supabase db reset` (sans 2FA) :
+**En local**, `seed.sql` crée ces comptes au premier `npx supabase start`, puis à chaque `npx supabase db reset`. Leur 2FA est désactivée pour se connecter directement :
 
 | E-mail | Rôle | Mot de passe |
 | ------ | ---- | ------------ |
-| `maxime.seed@ecampus.local` | `USER` | <!-- À COMPLÉTER --> |
-| `alice.seed@ecampus.local` | `USER` | <!-- À COMPLÉTER --> |
-| `thomas.seed@ecampus.local` | `USER` | <!-- À COMPLÉTER --> |
-| `admin.seed@ecampus.local` | `ADMIN` | <!-- À COMPLÉTER --> |
-| `superadmin.seed@ecampus.local` | `SUPERADMIN` | <!-- À COMPLÉTER --> |
+| `maxime.seed@ecampus.local` | `USER` | `EcampusDev2026` |
+| `alice.seed@ecampus.local` | `USER` | `EcampusDev2026` |
+| `thomas.seed@ecampus.local` | `USER` | `EcampusDev2026` |
+| `admin.seed@ecampus.local` | `ADMIN` | `EcampusDev2026` |
+| `superadmin.seed@ecampus.local` | `SUPERADMIN` | `EcampusDev2026` |
 
-Un nouveau compte peut aussi être créé depuis la page d'inscription.
+Le test `SeedAccountsTest` vérifie que ce mot de passe correspond bien aux hashs du seed.
+
+**Pour tester la double authentification en local**, créez un compte depuis la page d'inscription : tout nouveau compte a la 2FA activée, et le code arrive dans Mailpit (http://localhost:54324).
+
+**En production**, `seed.sql` n'est jamais appliqué. Au premier démarrage, la base ne contient aucun `SUPERADMIN` : le backend crée celui défini par `ECAMPUS_SUPERADMIN_MAIL` et `ECAMPUS_SUPERADMIN_PASSWORD` sur Render, avec la 2FA activée (code envoyé à cette adresse). Ce compte promeut ensuite les autres administrateurs depuis la page **Utilisateurs**.
 
 ---
 
@@ -649,7 +668,9 @@ Ecampus/
 │   │   ├── data/            # Données du mode démo
 │   │   └── …                # Une page par dossier (Login, Mes-Annonces, Administration…)
 │   ├── functions/api/       # Relais /api/* de Cloudflare Pages
-│   └── docs/                # Documentation du frontend
+│   ├── docs/                # Documentation du frontend
+│   ├── .env.example         # Variables du front en développement
+│   └── .env.prod.example    # Variables du front en production (Cloudflare Pages)
 ├── supabase/
 │   ├── migrations/          # Schéma versionné
 │   ├── scripts/             # Script de nettoyage ponctuel (images en double)
@@ -658,7 +679,9 @@ Ecampus/
 ├── .github/                 # CI, CD, revue IA, Dependabot
 ├── docker-compose.yaml
 ├── docker-compose.override.yaml
-└── .env.example
+├── CONTRIBUTING.md          # Circuit d'une modification, recettes
+├── .env.example             # Variables du backend en développement
+└── .env.prod.example        # Variables du backend en production (Render)
 ```
 
 ---
@@ -680,7 +703,10 @@ flowchart LR
 - La **revue IA** commente chaque pull request (sécurité, requêtes N+1, bugs probables, tests manquants) sans jamais bloquer un merge.
 - **Dependabot** propose chaque mois les mises à jour de Maven, npm, Docker et GitHub Actions.
 
-Le détail (services à créer, secrets GitHub, surveillance) est dans [Deploiement.md](Docs-Ecampus/Deploiement.md).
+> [!WARNING]
+> **Un merge sur `main` met la production à jour**, migrations de base comprises, sans autre validation. La branche `main` est protégée (ruleset *Ci-Cd*) : pull request obligatoire avec **une approbation**, les 4 jobs de la CI au vert, ni push forcé ni suppression. Le circuit complet est décrit dans [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Le détail (services à créer, secrets GitHub, surveillance, déploiement depuis un fork) est dans [Deploiement.md](Docs-Ecampus/Deploiement.md).
 
 ---
 
@@ -701,14 +727,33 @@ Le détail (services à créer, secrets GitHub, surveillance) est dans [Deploiem
 
 ---
 
+## Limites connues
+
+Ce qui n'est pas fait, ou fonctionne avec une contrainte. Ce sont les premières pistes de travail.
+
+| Sujet | État |
+| ----- | ---- |
+| Mot de passe oublié | La page `/forgotten-password` existe, mais aucune route backend ne la traite (`TODO` dans `Forgotten-Password.tsx`). Un administrateur ne peut pas non plus réinitialiser un mot de passe |
+| Catégorie `JOURNAL` | Utilisée par le front (cartes du journal) mais absente de l'énumération Java `Categorie` et de la contrainte SQL : une annonce `JOURNAL` ne peut pas être enregistrée. Voir [ARCHITECTURE-FRONTEND.md §16](Ecampus-Frontend/docs/ARCHITECTURE-FRONTEND.md#16-limites-connues-et-à-faire) |
+| Codes 2FA | Gardés en mémoire du backend : perdus à chaque redémarrage (il suffit de se reconnecter), et incompatibles avec plusieurs instances du backend. La colonne `users.two_factor_secret` n'est pas utilisée |
+| Hébergement gratuit | Render se met en veille après 15 minutes (réveil d'environ 2 minutes) ; Resend envoie 100 e-mails par jour au plus ; Supabase met en pause un projet inactif, ce qu'évite le ping de surveillance |
+| Domaine d'envoi des e-mails | Payant, à renouveler chaque année (`ecampus-news.be` pour la production actuelle). S'il expire, plus aucun code 2FA ne part et toute connexion avec 2FA échoue (`503`) |
+| Tests du frontend | Aucun test automatisé : la CI vérifie seulement le lint et le build |
+
+---
+
 ## Reprendre le projet
 
-1. Cloner le dépôt, copier `.env.example` en `.env`, renseigner le secret JWT et le superadmin.
-2. Lancer `npx supabase start`, puis `docker compose up -d --build`.
-3. Se connecter avec le superadmin (code 2FA dans Mailpit) et parcourir l'administration.
-4. Explorer l'API dans Swagger UI : bouton **Authorize**, puis le jeton reçu au login.
-5. Lire [ARCHITECTURE-FRONTEND.md](Ecampus-Frontend/docs/ARCHITECTURE-FRONTEND.md) pour les pages, les cartes et le placement sur la grille.
-6. Avant de toucher au modèle de données, lire le [schéma de la base](Docs-Ecampus/Base%20de%20donne%CC%81es%20%E2%80%93%20sche%CC%81ma%20v2.md), puis créer une nouvelle migration avec `npx supabase migration new <nom>`.
+**Pour développer :**
+
+1. Suivre [Installation locale](#installation-locale) puis [Lancer le projet](#lancer-le-projet), et se connecter avec `admin.seed@ecampus.local` / `EcampusDev2026`.
+2. Lire [CONTRIBUTING.md](CONTRIBUTING.md) : circuit d'une modification jusqu'à la production, règles de `main`, recettes (nouvelle migration, nouvelle route, nouvelle variable d'environnement).
+3. Explorer l'API dans Swagger UI : pas à pas dans [Swagger et authentification](Docs-Ecampus/Swagger%20et%20authentification.md).
+4. Lire [ARCHITECTURE-FRONTEND.md](Ecampus-Frontend/docs/ARCHITECTURE-FRONTEND.md) pour les pages, les cartes et le placement sur la grille.
+5. Avant de toucher au modèle de données, lire le [schéma de la base](Docs-Ecampus/Base%20de%20donne%CC%81es%20%E2%80%93%20sche%CC%81ma%20v2.md) et les migrations de [`supabase/migrations/`](supabase/migrations).
+6. Choisir un premier sujet dans les [Limites connues](#limites-connues).
+
+**Pour déployer sa propre production :** forker le dépôt et créer ses propres comptes (GitHub, Supabase, Render, Cloudflare, Resend avec son propre domaine), en suivant [Deploiement.md, section 8](Docs-Ecampus/Deploiement.md#8-reprendre-le-projet-sur-ses-propres-comptes). Aucun compte ni secret de l'équipe d'origine n'est nécessaire.
 
 ---
 

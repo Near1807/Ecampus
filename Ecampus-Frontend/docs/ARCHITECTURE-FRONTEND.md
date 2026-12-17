@@ -60,7 +60,7 @@ npm run build      # vérifie TypeScript + construit dist/
 
 - La version mobile s'affiche quand la fenêtre fait **640 px ou moins** (ou via le mode appareil des outils de développement, F12 puis Ctrl+Shift+M).
 - Sans réglage, l'app utilise les **données de démo** (`data/mockAnnonces.ts`) : le backend n'est pas nécessaire.
-- Pour brancher le backend : créer `Ecampus-Frontend/.env.local` avec `VITE_USE_MOCK=false` (voir [§14](#14-lien-avec-le-backend-et-la-base)).
+- Pour brancher le backend : `cp .env.example .env.local` (contient `VITE_USE_MOCK=false`, voir [§14](#14-lien-avec-le-backend-et-la-base)).
 
 ---
 
@@ -71,7 +71,7 @@ Ecampus-Frontend/
 ├── index.html                       # lang="fr", titre, viewport-fit=cover
 └── src/
     ├── main.tsx                     # point d'entrée React
-    ├── App.tsx                      # choisit desktop / mobile + réglages thème
+    ├── App.tsx                      # routes (react-router) ; le tableau est dans Home/Home.tsx
     ├── index.css                    # polices, reset, media queries du tableau
     │
     ├── assets/
@@ -152,13 +152,13 @@ supabase/migrations/
 | Les tailles (formes) possibles d'une annonce | `layout/shapes.ts` |
 | Quelles annonces vont dans quel panneau mobile | `layout/board.ts` (`PANEL_RULES`) |
 | La logique de remplissage elle-même | `layout/packGrid.ts` |
-| Une autre disposition du tableau | `App.tsx` (`LAYOUT_SEED`) |
+| Une autre disposition du tableau | `Home/Home.tsx` (`LAYOUT_SEED`) |
 | L'amplitude de l'inclinaison | `layout/slot.ts` (`tiltFor`) |
 | Les couleurs, polices, fond de liège | `theme/tokens.ts` |
-| La couleur d'accent (rouge) | `App.tsx` (`ACCENT`) |
+| La couleur d'accent (rouge) | `Home/Home.tsx` (`ACCENT`) |
 | Les filtres de catégories | `config/categories.ts` |
 | L'en-tête / la barre de navigation | `components/layout/*` |
-| Les points de rupture responsive | `index.css` + `App.tsx` |
+| Les points de rupture responsive | `index.css` + `Home/Home.tsx` |
 
 ---
 
@@ -570,7 +570,7 @@ Un panneau sans annonce n'est pas affiché. Les points de pagination et la navig
 - `0` (défaut) : l'ordre de préférence des formes est respecté ;
 - tout autre entier : l'ordre des formes de chaque annonce est mélangé de façon **déterministe**. Le même `seed` donne toujours la même disposition ; un autre `seed` en donne une autre.
 
-Dans `App.tsx` : `const LAYOUT_SEED = 0` (essaie 1, 2, 3…). Avec les données de démo, la hauteur du tableau desktop varie de 8 à 12 lignes selon la variante.
+Dans `Home/Home.tsx` : `const LAYOUT_SEED = 0` (essaie 1, 2, 3…). Avec les données de démo, la hauteur du tableau desktop varie de 8 à 12 lignes selon la variante.
 
 ### 9.6 Exemple : disposition desktop par défaut (`seed = 0`, données de démo)
 
@@ -601,7 +601,7 @@ L'inclinaison n'est plus saisie à la main : `tiltFor(id)` (dans `layout/slot.ts
 | Accepter plus ou moins de compromis | option `compromise` de `packGrid` (0 = jamais, 1 par défaut) |
 | Changer le contenu des panneaux mobile | `PANEL_RULES` dans `layout/board.ts` |
 | Changer la hauteur d'un panneau mobile | `MOBILE_GRID.rows` dans `layout/shapes.ts` |
-| Obtenir une autre disposition | `LAYOUT_SEED` dans `App.tsx` |
+| Obtenir une autre disposition | `LAYOUT_SEED` dans `Home/Home.tsx` |
 
 ---
 
@@ -659,10 +659,23 @@ Plaque en laiton avec le titre et les points de pagination, puis la grille de li
 
 ## 11. Pages
 
-### `App.tsx`
+### `App.tsx` : les routes
+
+Navigation avec `react-router-dom` :
+
+| Accès | Routes |
+|---|---|
+| Public | `/` (tableau), `/login`, `/register`, `/forgotten-password`, `/showcase` (catalogue des composants) |
+| Connecté (`RequireAuth`) | `/mes-annonces`, `/conversations` |
+| Admin (`RequireAdmin`) | `/administration`, `/utilisateurs` |
+
+Toute autre adresse renvoie vers `/`. Le jeton d'accès est gardé dans `localStorage` (clé `ecampus.accessToken`, voir `api/auth.ts`) et ajouté à chaque appel par `apiFetch` (`api/client.ts`).
+
+### `Home/Home.tsx` : le tableau
 ```tsx
 const ACCENT = DEFAULT_ACCENT   // couleur d'accent
 const TILT = true               // inclinaison des annonces
+const LAYOUT_SEED = 0           // variante de placement
 ```
 - Affiche « Chargement du tableau… » pendant le chargement et un message en cas d'erreur.
 - Sinon : `useIsMobile(640)` → `MobileBoardPage` ou `BoardPage`.
@@ -710,7 +723,7 @@ Les styles étant en ligne, les media queries ciblent des **classes** :
 | ≤ 1100 px | `.board` passe à 2 colonnes (cases `min-height: 230px`, les `.wide` occupent 2 colonnes) |
 | ≤ 640 px | `.board` passe à 1 colonne ; **`App` bascule sur la page mobile** (`useIsMobile(640)`) |
 
-> Si tu changes le seuil mobile, modifie **à la fois** `useIsMobile(640)` dans `App.tsx` **et** les `@media (max-width: 640px)` de `index.css`.
+> Si tu changes le seuil mobile, modifie **à la fois** `useIsMobile(640)` dans `Home/Home.tsx` **et** les `@media (max-width: 640px)` de `index.css`.
 
 > Les styles inline ne gèrent pas `:hover`. Pour un effet de survol, ajoute une classe dans `index.css`.
 
@@ -719,14 +732,14 @@ Les styles étant en ligne, les media queries ciblent des **classes** :
 ## 13. Recettes : comment modifier X
 
 ### Changer la couleur d'accent (rouge)
-`App.tsx` :
+`Home/Home.tsx` :
 ```ts
 const ACCENT = '#1F6FEB'   // à la place de DEFAULT_ACCENT
 ```
 Ou change `DEFAULT_ACCENT` dans `theme/tokens.ts`.
 
 ### Désactiver l'inclinaison des annonces
-`App.tsx` : `const TILT = false`.
+`Home/Home.tsx` : `const TILT = false`.
 
 ### Changer l'amplitude de l'inclinaison
 `layout/slot.ts`, fonction `tiltFor` : la dernière ligne est `((h >>> 0) % 521) / 100 - 2.6` (plage de -2,6° à +2,6° pour une carte d'une colonne). Pour ±1,5° : `((h >>> 0) % 301) / 100 - 1.5`. La division par le nombre de colonnes se fait dans `layout/board.ts` (`tiltFor(...) / p.cols`).
@@ -759,7 +772,7 @@ Ou change `DEFAULT_ACCENT` dans `theme/tokens.ts`.
 La première forme de la liste est la préférée ; les suivantes servent quand la place manque.
 
 ### Obtenir une autre disposition du tableau
-`App.tsx` : change `LAYOUT_SEED` (0 = ordre de préférence, puis 1, 2, 3… pour d'autres arrangements). Un même `seed` donne toujours la même disposition.
+`Home/Home.tsx` : change `LAYOUT_SEED` (0 = ordre de préférence, puis 1, 2, 3… pour d'autres arrangements). Un même `seed` donne toujours la même disposition.
 
 ### Limiter la hauteur du tableau desktop
 `layout/shapes.ts` : `DESKTOP_GRID.maxRows` (ex. `8`). Les annonces qui ne tiennent pas ne sont alors pas affichées. `Infinity` = le tableau grandit autant que nécessaire.
@@ -817,9 +830,10 @@ Pour une nouvelle couleur, ajoute une entrée à `PINS` dans `theme/tokens.ts`.
    CARD_BY_CODE: { …, MA_CARTE: MaCarte }
    CODE_BY_ID:   { …, 13: 'MA_CARTE' }
    ```
-3. **Base de données** : nouvelle migration (ou ajoute à la liste) :
+3. **Base de données** : **nouvelle** migration (`npx supabase migration new template_ma_carte`). Ne modifie pas `20261120120000_seed_templates.sql` : elle est déjà appliquée en production.
    ```sql
    INSERT INTO templates (id, code, nom) VALUES (13, 'MA_CARTE', 'Ma carte');
+   SELECT setval(pg_get_serial_sequence('templates', 'id'), (SELECT MAX(id) FROM templates));
    ```
 4. **Utilisation** : mets `templateId: 13` (ou `templateCode: 'MA_CARTE'`) sur une annonce.
 
@@ -836,7 +850,7 @@ Pour une nouvelle couleur, ajoute une entrée à `PINS` dans `theme/tokens.ts`.
 `id` doit être une valeur de `CategorieAffichage`. `swatch: 'ACCENT'` utilise la couleur d'accent.
 
 ### Changer le seuil entre desktop et mobile
-`App.tsx` : `useIsMobile(640)` **et** `index.css` : les `@media (max-width: 640px)` (voir [§12](#12-css-global-et-responsive)).
+`Home/Home.tsx` : `useIsMobile(640)` **et** `index.css` : les `@media (max-width: 640px)` (voir [§12](#12-css-global-et-responsive)).
 
 ### Changer les polices
 1. `index.css` : modifie l'URL Google Fonts.
@@ -869,22 +883,17 @@ Pour une nouvelle couleur, ajoute une entrée à `PINS` dans `theme/tokens.ts`.
 | `validationStatus` | `validation_status` | le front ne garde que `VALIDE` |
 | `templateId` | `template_id` | défaut 0 |
 | `createdAt` / `expiresAt` / `eventDate` | `created_at` / `expires_at` / `event_date` | |
-| `details.*` | — | **n'existe pas en base** |
+| `details.*` | — | **n'existe pas en base** : déduit par `utils/derivedDetails.ts` |
 
 ### Table `templates`
 La base ne stocke que `id`, `code`, `nom`, `actif` : **le template lui-même est du code React**. Le `code` est la clé stable que le front associe à un composant (`registry.ts`). La migration `20261120120000_seed_templates.sql` insère les 12 templates (ids 1 à 12) et réaligne la séquence d'identité.
 
 ### Brancher le backend
-1. Créer `Ecampus-Frontend/.env.local` :
-   ```
-   VITE_USE_MOCK=false
-   ```
-2. Le proxy `/api` → `http://localhost:8080` est déjà configuré dans `vite.config.ts` (et `nginx.conf` en Docker).
-3. Côté backend (Spring Boot) :
-   - créer l'endpoint **`GET /api/annonces`** (il n'existe pas encore d'`AnnonceController`) ;
-   - l'ouvrir dans `SecurityConfig` (`PUBLIC_ROUTES`) ou brancher l'authentification, car toutes les autres routes exigent un utilisateur authentifié ;
-   - idéalement renvoyer `templateCode` en plus de `templateId`.
-4. Les vraies annonces sont placées automatiquement par `layout/` : aucun id à déclarer.
+1. Copier le modèle d'environnement : `cp .env.example .env.local` (il contient `VITE_USE_MOCK=false`). Relancer `npm run dev` ensuite.
+2. Le relais `/api` → backend est déjà configuré : `vite.config.ts` en développement (vers `http://localhost:8080`, ou `API_PROXY_TARGET` en Docker), `nginx.conf` pour l'image Nginx, `functions/api/[[path]].ts` sur Cloudflare Pages (variable `BACKEND_URL`, voir `.env.prod.example`).
+3. Le tableau lit **`GET /api/annonces/valide`**, une route publique : aucune connexion n'est nécessaire pour l'afficher. Les autres pages (`/mes-annonces`, `/administration`…) utilisent les routes protégées avec le jeton de connexion.
+4. Le backend renvoie `templateId` ; `registry.ts` le traduit en composant.
+5. Les vraies annonces sont placées automatiquement par `layout/` : aucun id à déclarer.
 
 ---
 
@@ -912,14 +921,11 @@ La base ne stocke que `id`, `code`, `nom`, `actif` : **le template lui-même est
 
 ## 16. Limites connues et à faire
 
-- **Non testé dans un navigateur** : le rendu visuel n'a pas été vérifié ; seul un type-check a été fait. Compare avec la maquette et ajuste les valeurs de style si besoin.
 - **Catégorie `JOURNAL`** : à ajouter à l'enum Java `Categorie` **et** au `CHECK chk_annonces_categorie` (nouvelle migration), ou à retirer du front.
-- **`details`** : absent de la base. Soit une colonne `details JSONB`, soit déduire les valeurs de `description_longue` / `event_date`.
-- **Aucun endpoint** `GET /api/annonces` ; sécurité à ouvrir ou à brancher.
+- **`details`** : absent de la base. Les champs décoratifs des cartes (`kicker`, `quand`, dates, `deadline`, bouton du lien) sont déduits de la catégorie, de `event_date`, `expires_at` et `lien` par `utils/derivedDetails.ts`. Pour des valeurs saisies à la main, il faudrait une colonne `details JSONB`.
 - **Placement** : on ne peut pas (encore) épingler une annonce à un emplacement précis ; l'ordre dépend de la priorité puis de l'ordre d'arrivée. Les formes sont réglées pour les données de démo : le rendu de chaque carte à toutes les tailles possibles (par exemple une carte 1×3 sur desktop) n'a pas été vérifié visuellement et un texte long peut y être tronqué.
-- **Navigation** : les liens (`href="#"`) ne sont pas branchés (pas de routeur) ; la recherche et les boutons « Publier » / compte n'ont pas d'action.
 - **Accessibilité** : les panneaux inactifs du carrousel ont `aria-hidden`, mais leurs liens restent focalisables au clavier.
-- **Tests** : aucun test automatisé.
+- **Tests** : aucun test automatisé côté front. La CI lance `npm run lint` (Oxlint) et `npm run build`, qui vérifie aussi les types TypeScript.
 
 ---
 
@@ -931,9 +937,9 @@ La base ne stocke que `id`, `code`, `nom`, `actif` : **le template lui-même est
 | Mise en page « centrée et étroite » | ancien `index.css` du template Vite | remplacer par le `index.css` fourni |
 | Polices non chargées | pas de connexion à Google Fonts | vérifier le réseau ou héberger les polices |
 | Erreur TypeScript sur `.jpg` | types Vite absents | `tsconfig.app.json` doit contenir `"types": ["vite/client"]` |
-| « Impossible de charger les annonces (… 401 / 404) » | `VITE_USE_MOCK=false` sans endpoint ou sans auth | remettre le mode démo ou créer / ouvrir `GET /api/annonces` |
+| « Impossible de charger les annonces (…) » | `VITE_USE_MOCK=false` mais backend arrêté ou injoignable ; en production, Render se réveille (environ 2 minutes après une mise en veille) | lancer le backend sur le port 8080 (`docker compose up` ou `./mvnw spring-boot:run`) ; en production, patienter puis recharger |
 | Une annonce n'apparaît pas | `validationStatus` ≠ `VALIDE` ; ou plus de place (`maxRows`) ; ou, sur mobile, panneau « À la une » plein (elle reste dans son panneau de catégorie) | vérifier le statut ; augmenter `maxRows` ; regarder le panneau de sa catégorie |
-| Des cartes en recouvrent d'autres | contenu plus haut que la case qui ne se coupe pas (élément sans `.card-resume`) ou inclinaison trop forte | ajouter `className="card-resume"` au texte long de la carte ; réduire l'amplitude dans `tiltFor` ; ou `TILT = false` dans `App.tsx` |
+| Des cartes en recouvrent d'autres | contenu plus haut que la case qui ne se coupe pas (élément sans `.card-resume`) ou inclinaison trop forte | ajouter `className="card-resume"` au texte long de la carte ; réduire l'amplitude dans `tiltFor` ; ou `TILT = false` dans `Home/Home.tsx` |
 | Cases vides dans le tableau | pas assez d'annonces, ou aucune forme ne tient dans l'espace restant | ajouter des formes plus petites dans `layout/shapes.ts` ; essayer un autre `LAYOUT_SEED` |
 | Un titre sort de sa carte (mobile) | taille de titre trop grande pour la largeur de la carte (1 colonne = environ 130 px de texte) | réduire la taille de ce template pour la densité `sm` (ex. `pick(density, 52, 38, 26)`) |
 | Texte tronqué dans une carte | forme trop petite pour le contenu | retirer cette forme de `layout/shapes.ts` pour ce template |

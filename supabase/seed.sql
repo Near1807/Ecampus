@@ -7,6 +7,13 @@
 
 -- ------------------------------------------------------------
 -- 1. USERS
+-- Mot de passe des 5 comptes : EcampusDev2026 (développement uniquement).
+-- Le hash garde son préfixe {bcrypt} : l'encodeur « délégant » du backend
+-- (SecurityConfig.passwordEncoder) refuse un hash sans préfixe.
+-- Pour changer de mot de passe : PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(...)
+-- puis mettre à jour SeedAccountsTest et le README (section « Comptes de test »).
+-- 2FA désactivée pour se connecter vite : avec Resend (ReSend_API défini), les adresses
+-- @ecampus.local n'existent pas et ne recevraient jamais le code.
 -- ------------------------------------------------------------
 
 INSERT INTO public.users (
@@ -28,7 +35,7 @@ VALUES
         'Maxime',
         'Developer',
         'maxime.seed@ecampus.local',
-        '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+        '{bcrypt}$2a$10$d0zr.9lv7cFhvjfZ9YKD8u8S/GkC8MYk663B/fAcbR5HDbJKtqVgS',
         false, NULL, 'ACTIF', 'USER', NULL, NOW()
     ),
     (
@@ -36,7 +43,7 @@ VALUES
         'Alice',
         'Martin',
         'alice.seed@ecampus.local',
-        '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+        '{bcrypt}$2a$10$d0zr.9lv7cFhvjfZ9YKD8u8S/GkC8MYk663B/fAcbR5HDbJKtqVgS',
         false, NULL, 'ACTIF', 'USER', NULL, NOW()
     ),
     (
@@ -44,7 +51,7 @@ VALUES
         'Thomas',
         'Dupont',
         'thomas.seed@ecampus.local',
-        '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+        '{bcrypt}$2a$10$d0zr.9lv7cFhvjfZ9YKD8u8S/GkC8MYk663B/fAcbR5HDbJKtqVgS',
         false, NULL, 'ACTIF', 'USER', NULL, NOW()
     ),
     (
@@ -52,7 +59,7 @@ VALUES
         'Admin',
         'ECampus',
         'admin.seed@ecampus.local',
-        '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+        '{bcrypt}$2a$10$d0zr.9lv7cFhvjfZ9YKD8u8S/GkC8MYk663B/fAcbR5HDbJKtqVgS',
         false, NULL, 'ACTIF', 'ADMIN', NULL, NOW()
     ),
     (
@@ -60,7 +67,7 @@ VALUES
         'Superadmin',
         'ECampus',
         'superadmin.seed@ecampus.local',
-        '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+        '{bcrypt}$2a$10$d0zr.9lv7cFhvjfZ9YKD8u8S/GkC8MYk663B/fAcbR5HDbJKtqVgS',
         false, NULL, 'ACTIF', 'SUPERADMIN', NULL, NOW()
     );
 

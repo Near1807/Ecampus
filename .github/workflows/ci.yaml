@@ -37,6 +37,8 @@ jobs:
             backend:
               - 'Ecampus-Backend/**'
               - 'supabase/migrations/**'
+              # Lu par SeedAccountsTest (mot de passe des comptes de développement).
+              - 'supabase/seed.sql'
               - '.github/workflows/ci.yaml'
             frontend:
               - 'Ecampus-Frontend/**'
